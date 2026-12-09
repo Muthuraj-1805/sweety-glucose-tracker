@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { pool } from './db.js';
 import { migrate } from './migrate.js';
+import { today } from './dates.js';
 try {
   if (!process.env.DEMO_PASSWORD || process.env.DEMO_PASSWORD.length < 10 || Buffer.byteLength(process.env.DEMO_PASSWORD) > 72) throw new Error('Set DEMO_PASSWORD to 10–72 bytes before seeding');
   await migrate();
@@ -14,7 +15,7 @@ try {
     if (user.role !== 'patient') throw new Error('DEMO_EMAIL belongs to a doctor; choose a patient demo email.');
     for (let day = 0; day < 45; day++) {
       for (let index = 0; index < 4; index++) {
-        const measured = new Date(); measured.setUTCDate(measured.getUTCDate() - day);
+        const measured = new Date(`${today()}T00:00:00Z`); measured.setUTCDate(measured.getUTCDate() - day);
         const date = measured.toISOString().slice(0,10);
         await client.query('INSERT INTO readings(user_id,value,reading_date,slot,notes,demo_key) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', [user.id, 86 + ((day * 13 + index * 17) % 73), date, ['morning','after_breakfast','after_lunch','after_dinner'][index], 'Synthetic demo reading', `${user.id}:${date}:${index}`]);
       }

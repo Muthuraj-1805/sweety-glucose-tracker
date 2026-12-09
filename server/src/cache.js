@@ -2,7 +2,7 @@ import Redis from 'ioredis';
 // Cache keys contain the database version, so a failed invalidation cannot serve stale reports.
 export const redis = process.env.REDIS_ENABLED === 'true' ? new Redis(process.env.REDIS_URL, {
   lazyConnect: true, enableOfflineQueue: false, maxRetriesPerRequest: 0,
-  connectTimeout: 500, retryStrategy: () => 2000,
+  connectTimeout: 500, commandTimeout: 750, retryStrategy: () => 2000,
 }) : null;
 if (redis) {
   let lastLog = 0;

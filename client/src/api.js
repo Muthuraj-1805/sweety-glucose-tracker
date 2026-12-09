@@ -9,5 +9,10 @@ export async function api(path, options = {}) {
   return data;
 }
 export const slots = { morning: 'Morning (fasting)', after_breakfast: 'After breakfast', after_lunch: 'After lunch', after_dinner: 'After dinner' };
-export const today = () => new Date().toISOString().slice(0, 10);
+export const APP_TIME_ZONE = 'Asia/Kolkata';
+export const today = (now = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = name => parts.find(item => item.type === name).value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
 export const formatDate = value => new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });

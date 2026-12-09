@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import { app, slots } from '../src/app.js';
 import { pool } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
+import { today } from '../src/dates.js';
 
 if (process.env.NODE_ENV !== 'test' || process.env.PGHOST !== 'postgres-test' || process.env.PGDATABASE !== 'sweety_test') {
   throw new Error('Tests require NODE_ENV=test, PGHOST=postgres-test and PGDATABASE=sweety_test');
@@ -46,6 +47,8 @@ test('login, identity, unauthorized access, expired/tampered JWTs and logout', a
   for (const email of ['alice@example.com', 'missing@example.com']) assert.equal((await request('/auth/login', { method: 'POST', body: { email, password: 'wrong-password' } })).status, 401);
   const result = await request('/auth/login', { method: 'POST', body: { email: 'alice@example.com', password } });
   assert.equal(result.status, 200); alice.cookie = result.cookie;
+  const claims = jwt.decode(alice.cookie.slice('session='.length));
+  assert.equal(claims.exp - claims.iat, 86400);
   assert.equal((await request('/auth/me', { cookie: alice.cookie })).body.user.id, alice.body.user.id);
   for (const path of ['/readings', '/reports/daily', '/patients']) assert.equal((await request(path)).status, 401);
   assert.equal((await request('/readings', { cookie: 'session=invalid' })).status, 401);
@@ -53,6 +56,50 @@ test('login, identity, unauthorized access, expired/tampered JWTs and logout', a
   assert.equal((await request('/readings', { cookie: `session=${expired}` })).status, 401);
   const logout = await request('/auth/logout', { method: 'POST', cookie: alice.cookie });
   assert.equal(logout.status, 204); assert.match(logout.rawCookie, /Expires=Thu, 01 Jan 1970/);
+  assert.equal((await request('/auth/me', { cookie: alice.cookie })).status, 401, 'Logout must revoke the copied JWT, not just clear its cookie');
+  alice.cookie = (await request('/auth/login', { method: 'POST', body: { email: 'alice@example.com', password } })).cookie;
+});
+
+test('malformed signed claims, missing session version, wrong algorithm and SQL injection cannot bypass authentication', async () => {
+  for (const payload of [{ sub: 'invalid-uuid', sv: 0 }, { sub: alice.body.user.id }, { sub: alice.body.user.id, sv: -1 }]) {
+    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1d', issuer: 'sweety', audience: 'sweety-web' });
+    assert.equal((await request('/auth/me', { cookie: `session=${token}` })).status, 401);
+  }
+  const token = jwt.sign({ sub: alice.body.user.id, sv: 1 }, process.env.JWT_SECRET, { algorithm: 'HS384', issuer: 'sweety', audience: 'sweety-web' });
+  assert.equal((await request('/auth/me', { cookie: `session=${token}` })).status, 401);
+  assert.equal((await request('/auth/login', { method: 'POST', body: { email: "' OR 1=1 --", password } })).status, 400);
+  const note = "'); DROP TABLE users; -- <script>alert('xss')</script>";
+  const created = await create({ date: '2025-08-20', notes: note });
+  assert.equal(created.status, 201); assert.equal(created.body.reading.notes, note);
+  assert.equal((await request('/auth/me', { cookie: alice.cookie })).status, 200);
+});
+
+test('India midnight, month and year boundaries define today independently of the host timezone', () => {
+  for (const [instant, expected] of [
+    ['2026-12-09T18:29:59Z', '2026-12-09'], ['2026-12-09T18:30:00Z', '2026-12-10'],
+    ['2026-12-09T23:59:59Z', '2026-12-10'], ['2026-12-31T18:30:00Z', '2027-01-01'],
+    ['2024-02-29T18:30:00Z', '2024-03-01'],
+  ]) assert.equal(today(new Date(instant)), expected);
+});
+
+test('creation and editing around India midnight accept today and reject tomorrow', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2025-08-15T18:35:00Z') });
+  const created = await create({ date: '2025-08-16' });
+  assert.equal(created.status, 201, '00:05 IST must allow the new Indian calendar date');
+  const edited = await request(`/readings/${created.body.reading.id}`, { method: 'PUT', cookie: alice.cookie, body: { ...sample, date: '2025-08-16', value: 140 } });
+  assert.equal(edited.status, 200);
+  assert.equal((await create({ date: '2025-08-17' })).body.error, 'Date cannot be in the future.');
+  assert.equal((await request(`/readings/${created.body.reading.id}`, { method: 'PUT', cookie: alice.cookie, body: { ...sample, date: '2025-08-17' } })).body.error, 'Date cannot be in the future.');
+  const { rows: [calendar] } = await pool.query("SELECT to_char('2025-08-15T18:35:00Z'::timestamptz AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS date");
+  assert.equal(calendar.date, '2025-08-16');
+  const { rows: [definition] } = await pool.query("SELECT pg_get_functiondef('reject_future_reading()'::regprocedure) AS sql");
+  assert.match(definition.sql, /Asia\/Kolkata/);
+});
+
+test('unusual JSON slots and unsupported calendar boundaries return validation errors, never 500', async () => {
+  for (const slot of [{ toString: 'invalid' }, {}, [], true, 1]) assert.equal((await create({ slot })).status, 400);
+  assert.equal((await create({ date: '0000-01-01' })).status, 400);
+  for (const [type, date] of [['monthly', '0001-01-15'], ['daily', '9999-12-31'], ['daily', '0000-01-01']]) assert.equal((await report(type, date)).status, 400);
 });
 test('cross-origin writes and malformed JSON are rejected', async () => {
   assert.equal((await request('/readings', { method: 'POST', cookie: alice.cookie, body: sample, headers: { Origin: 'http://evil.example' } })).status, 403);
@@ -116,6 +163,16 @@ test('concurrent submissions cannot create duplicate slots or exceed four entrie
   assert.equal(results.filter(item => item.status === 201).length, 4); assert.equal(results.filter(item => item.status === 409).length, 1);
   assert.equal((await request('/readings?from=2025-08-13&to=2025-08-13', { cookie: alice.cookie })).body.total, 4);
 });
+
+test('simultaneous duplicate creates and competing edits admit exactly one winner', async () => {
+  const duplicates = await Promise.all(Array.from({ length: 8 }, () => create({ date: '2025-08-21', slot: 'after_lunch' })));
+  assert.equal(duplicates.filter(r => r.status === 201).length, 1);
+  assert.equal(duplicates.filter(r => r.status === 409).length, 7);
+  const left = await create({ date: '2025-08-22', slot: 'morning' });
+  const right = await create({ date: '2025-08-22', slot: 'after_dinner' });
+  const edits = await Promise.all([left, right].map(item => request(`/readings/${item.body.reading.id}`, { method: 'PUT', cookie: alice.cookie, body: { ...sample, date: '2025-08-22', slot: 'after_lunch' } })));
+  assert.deepEqual(edits.map(r => r.status).sort(), [200, 409]);
+});
 test('cross-user retrieval, editing, deletion and reports are blocked', async () => {
   for (const method of ['GET', 'PUT', 'DELETE']) assert.equal((await request(`/readings/${readingId}`, { method, cookie: bob.cookie, ...(method === 'PUT' ? { body: sample } : {}) })).status, 404);
   assert.equal((await request('/readings?from=2025-08-10&to=2025-08-10', { cookie: bob.cookie })).body.total, 0);
@@ -140,6 +197,16 @@ test('empty reports have null statistics, zero count and friendly consumable emp
     const result = (await report(type,'2023-05-15')).body;
     assert.equal(result.count,0); assert.equal(result.average,null); assert.equal(result.minimum,null); assert.equal(result.maximum,null); assert.deepEqual(result.readings,[]); assert.deepEqual(result.series,[]);
   }
+});
+
+test('average rounding includes halfway cases and editing enforces the complete input contract', async () => {
+  for (const [index, slot] of Object.keys(slots).entries()) assert.equal((await create({ date: '2025-07-03', value: index === 3 ? 41 : 40, slot })).status, 201);
+  assert.equal((await report('daily', '2025-07-03')).body.average, 40.3);
+  const created = await create({ date: '2025-07-04' });
+  const edit = changes => request(`/readings/${created.body.reading.id}`, { method: 'PUT', cookie: alice.cookie, body: { ...sample, date: '2025-07-04', ...changes } });
+  for (const changes of [{ value: undefined }, { value: null }, { value: 39 }, { value: 601 }, { value: 40.1 }, { slot: 'bad' }, { slot: {} }, { date: '2025-02-30' }]) assert.equal((await edit(changes)).status, 400, JSON.stringify(changes));
+  assert.equal((await edit({ value: 40 })).status, 200);
+  assert.equal((await edit({ value: 600 })).status, 200);
 });
 test('previous month handles year boundaries, leap years, non-leap years and month-start selection', async () => {
   for (const [value,date] of [[40,'2024-12-01'],[600,'2024-12-31'],[50,'2024-02-01'],[100,'2024-02-29']]) assert.equal((await create({ value,date })).status,201);
