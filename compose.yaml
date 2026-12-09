@@ -31,6 +31,8 @@ services:
       REDIS_URL: redis://redis:6379
       DEMO_EMAIL: ${DEMO_EMAIL:-demo@sweety.example}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      DEMO_DOCTOR_EMAIL: ${DEMO_DOCTOR_EMAIL:-doctor@sweety.example}
+      DEMO_DOCTOR_PASSWORD: ${DEMO_DOCTOR_PASSWORD:-}
     ports:
       - '127.0.0.1:${BACKEND_PORT:-5000}:5000'
     volumes:
@@ -140,11 +142,13 @@ services:
       PGUSER: sweety_test
       PGPASSWORD: isolated-test-password
       JWT_SECRET: isolated-test-only-secret-at-least-32-characters
-      APP_ORIGIN: http://localhost:4173
+      APP_ORIGIN: http://127.0.0.1:4173
       API_PROXY_TARGET: http://127.0.0.1:5000
       REDIS_ENABLED: 'false'
       DEMO_EMAIL: demo@sweety.example
       DEMO_PASSWORD: synthetic-demo-password
+      DEMO_DOCTOR_EMAIL: doctor@sweety.example
+      DEMO_DOCTOR_PASSWORD: synthetic-doctor-password
     depends_on:
       postgres-test: { condition: service_healthy }
     networks: [test]

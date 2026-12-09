@@ -7,4 +7,6 @@ console.log([
   'REDIS_ENABLED=false',
   'DEMO_EMAIL=demo@sweety.example',
   `DEMO_PASSWORD=${randomBytes(24).toString('hex')}`,
+  'DEMO_DOCTOR_EMAIL=doctor@sweety.example',
+  `DEMO_DOCTOR_PASSWORD=${randomBytes(24).toString('hex')}`,
 ].join('\n'));

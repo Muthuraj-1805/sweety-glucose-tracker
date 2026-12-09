@@ -4,7 +4,7 @@ const url = new URL(process.env.REDIS_URL ?? 'redis://redis:6379');
 const connection = { host: url.hostname, port: Number(url.port || 6379), maxRetriesPerRequest: null };
 const queue = new Queue('daily-reminders', { connection });
 const worker = new Worker('daily-reminders', async () => {
-  const { rows } = await pool.query(`SELECT u.id,count(r.id)::int AS count FROM users u LEFT JOIN readings r ON r.user_id=u.id AND r.measured_at >= date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AND r.measured_at < (date_trunc('day',now() AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC' GROUP BY u.id HAVING count(r.id)<4`);
+  const { rows } = await pool.query(`SELECT u.id,count(r.id)::int AS count FROM users u LEFT JOIN readings r ON r.user_id=u.id AND r.reading_date=(now() AT TIME ZONE 'UTC')::date WHERE u.role='patient' GROUP BY u.id HAVING count(r.id)<4`);
   for (const user of rows) console.log(JSON.stringify({ event: 'daily-reminder', userId: user.id, count: user.count, message: 'Reminder: you have logged fewer than four readings today (UTC).' }));
   return { reminders: rows.length };
 }, { connection });

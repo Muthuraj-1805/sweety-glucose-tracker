@@ -10,6 +10,6 @@ WORKDIR /workspace
 COPY server ./server
 COPY client ./client
 COPY scripts ./scripts
-RUN chown -R node:node /workspace /ms-playwright
+RUN mkdir -p /workspace/artifacts && chown -R node:node /workspace /ms-playwright
 USER node
 CMD ["sh", "/workspace/scripts/test.sh"]
