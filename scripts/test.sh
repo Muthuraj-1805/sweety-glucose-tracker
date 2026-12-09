@@ -13,7 +13,7 @@ trap 'kill "$api_pid" ${web_pid:-} 2>/dev/null || true' EXIT INT TERM
 cd /workspace/client
 npm run lint
 npm test
-npm run build
+NODE_ENV=production npm run build
 npm run preview &
 web_pid=$!
 node /workspace/scripts/wait.mjs

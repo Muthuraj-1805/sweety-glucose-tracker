@@ -75,7 +75,7 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
   await expect(page.locator('.pagination')).toContainText('1–10 of 180');
   await page.getByRole('button', { name: 'Previous month', exact: true }).click();
-  await expect(page.locator('.stat').last()).not.toContainText('0 this period');
+  await expect.poll(async () => Number.parseInt(await page.locator('.stat').last().locator('p').textContent(), 10)).toBeGreaterThan(0);
   await expect(page.locator('.period-caption')).toContainText('Previous month');
   await page.screenshot({ path: '../artifacts/screenshots/03-previous-month.png', fullPage: true });
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();

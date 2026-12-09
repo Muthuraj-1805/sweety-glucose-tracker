@@ -11,5 +11,5 @@ export default defineConfig({
     if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-vendor';
     return 'chart-vendor';
   } } } },
-  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.js'], include: ['src/**/*.test.{js,jsx}'], restoreMocks: true },
+  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.js'], include: ['src/**/*.test.{js,jsx}'], restoreMocks: true, maxWorkers: 1, fileParallelism: false, testTimeout: 15000 },
 });

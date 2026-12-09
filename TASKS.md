@@ -13,12 +13,12 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Add doctor role with assigned-patient report access only.
 - [x] Test mandatory features first; verify all report boundaries and isolation (20 API tests and 16 frontend tests passed in containers).
 - [x] Verify optional Redis report caching, invalidation, fallback, and BullMQ reminders (live CRUD/report checks passed with Redis connected and stopped; real reminder job processed).
-- [ ] Build every required image and start core services from their initial empty database.
-- [ ] Run isolated API, frontend form, and real-browser tests; fix failures.
-- [ ] Verify frontend production build and health checks.
-- [ ] Verify persistence through restart and container recreation.
-- [ ] Capture real screenshots and prepare submission instructions.
-- [ ] Update Docker README, architecture, Notes, and interview explanation.
+- [x] Build every required image and start core services from their initial empty database.
+- [x] Run isolated API, frontend form, and real-browser tests; fix failures (final combined run: 20 API + 16 frontend + 2 Chromium = 38 passed, runner exit 0).
+- [x] Verify frontend production build and health checks (production build completed; core services and isolated PostgreSQL healthy).
+- [x] Verify persistence through restart and container recreation (180 readings, identical fingerprint; core healthy with optional services stopped).
+- [x] Capture six real screenshots and prepare submission instructions in docs/SUBMISSION.md.
+- [x] Update Docker README, architecture, Notes, and interview explanation.
 - [ ] Review tracked files for secrets and commit final verified changes.
 - [ ] User approval and GitHub credentials: publish public repository (not authorized yet).
 - [ ] User approval: submit assessment (not authorized yet).
@@ -27,4 +27,5 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 
 - Workspace is a Windows network share exposed as G:. Docker cannot bind-mount it; Compose Watch syncs source without bind mounts.
 - Local PowerShell policy blocks `.ps1` execution. Do not change or bypass it; use documented manual Docker commands.
+- G: also rejects file-watch notifications. Verified Compose Watch sync and deletion from a local development copy at `C:\Users\AEDI024\AppData\Local\SweetyDockerDev`; use a local checkout for hot reload.
 - No host runtimes, application dependencies, databases, or Redis installed.

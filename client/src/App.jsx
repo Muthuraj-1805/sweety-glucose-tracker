@@ -73,6 +73,7 @@ function Dashboard({ user, onLogout }) {
     } catch (error) { setError(error.message); } finally { setBusy(false); }
   }
   const hasPatient = !isDoctor || Boolean(patientId);
+  const greetingName = (isDoctor ? user.name.replace(/\s*\(Demo\)$/, '') : user.name.split(' ')[0]).replace(/\.+$/, '');
   return <div className="app-shell">
     <aside><Brand/><p className="nav-label">YOUR SPACE</p><a className="nav-item active" href="#overview"><span>◫</span>{isDoctor ? 'Patient reports' : 'Overview'}</a>
       {!isDoctor && <a className="nav-item" href="#journal"><span>☷</span>Reading journal</a>}
@@ -80,8 +81,8 @@ function Dashboard({ user, onLogout }) {
       <div className="user-card"><div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div><div><strong>{user.name}</strong><small>{isDoctor ? 'Doctor · reports only' : 'Personal journal'}</small></div><button className="icon-button" aria-label="Sign out" title="Sign out" onClick={logout}>↪</button></div>
     </aside>
     <div className="workspace"><header><span>{isDoctor ? 'Patient reports' : 'My journal'} <span className="muted">/ Overview</span></span><span className="header-date">{formatDate(today())}</span></header>
-      <main id="overview"><div className="page-heading"><div><p className="eyebrow">A LITTLE MORE CLARITY</p><h1>Hello, {user.name.split(' ')[0]}<span className="hello-dot">.</span></h1><p>{isDoctor ? 'A clear view of your assigned patients’ readings.' : 'Here’s the latest chapter in your glucose story.'}</p></div>
-        {!isDoctor && <button className="primary" onClick={() => setModal('new')}><span>＋</span>Add reading</button>}
+      <main id="overview"><div className="page-heading"><div><p className="eyebrow">A LITTLE MORE CLARITY</p><h1>Hello, {greetingName}<span className="hello-dot">.</span></h1><p>{isDoctor ? 'A clear view of your assigned patients’ readings.' : 'Here’s the latest chapter in your glucose story.'}</p></div>
+        {!isDoctor && <button className="primary" aria-label="Add reading" onClick={() => setModal('new')}><span aria-hidden="true">＋</span>Add reading</button>}
       </div>
       {error && <p role="alert" className="error">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
       {isDoctor && <label className="patient-selector">Assigned patient<select value={patientId} onChange={event => { setReport(null); setChart(null); setPatientId(event.target.value); }} disabled={patientLoading || !patients.length}>{!patients.length && <option value="">{patientLoading ? 'Loading patients…' : 'No patients assigned'}</option>}{patients.map(patient => <option key={patient.id} value={patient.id}>{patient.name}</option>)}</select></label>}
@@ -96,7 +97,8 @@ function Dashboard({ user, onLogout }) {
       {!isDoctor && <section className="panel journal" id="journal">
         <div className="panel-heading"><div><h2>Reading journal</h2><p>The little details that make up your day.</p></div><span className="count-badge">{total} readings</span></div>
         <div className="journal-filters"><label>From<input type="date" value={range.from} onChange={event => { setPage(1); setRange({ ...range, from: event.target.value }); }}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => { setPage(1); setRange({ ...range, to: event.target.value }); }}/></label>{(range.from || range.to) && <button className="text-button" onClick={() => { setRange({ from: '', to: '' }); setPage(1); }}>Clear filters</button>}</div>
-        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Glucose</th><th>Time slot</th><th>Notes</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{readings.map(reading => <tr key={reading.id}>
+        <p className="mobile-table-hint">Swipe the table to see all reading details and actions.</p>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Reading history, scroll horizontally for all columns"><table><thead><tr><th>Date</th><th>Glucose</th><th>Time slot</th><th>Notes</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{readings.map(reading => <tr key={reading.id}>
           <td>{formatDate(reading.date)}</td><td><strong>{reading.value}</strong> <span className="muted">mg/dl</span></td><td><span className={`context-badge ${reading.slot}`}>{slots[reading.slot]}</span></td><td className="notes-cell">{reading.notes || '—'}</td><td className="row-actions"><button aria-label={`Edit reading ${reading.value}`} onClick={() => setModal(reading)}>Edit</button><button aria-label={`Delete reading ${reading.value}`} onClick={() => setDeleting(reading)}>Delete</button></td>
         </tr>)}</tbody></table>{!readings.length && <div className="empty-table">{loading ? 'Loading readings…' : 'No readings here yet. Add your first one to begin.'}</div>}</div>
         <div className="pagination"><span>{total ? `${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total}` : '0 readings'}</span><div><button className="secondary" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><button className="secondary" disabled={page * 10 >= total || loading} onClick={() => setPage(page + 1)}>Next</button></div></div>

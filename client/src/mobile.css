@@ -1,0 +1,6 @@
+.mobile-table-hint { display: none; }
+@media (max-width: 800px) {
+  .table-wrap table { min-width: 680px; }
+  .table-wrap { overscroll-behavior-x: contain; }
+  .mobile-table-hint { display: block; margin: 0 18px 14px; color: #6f928a; font-size: 10px; }
+}

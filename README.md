@@ -85,6 +85,8 @@ docker compose exec frontend npm run lint
 
 Run `docker compose watch` in a second terminal for hot reloading. Images contain the source; Compose Watch streams edits without bind mounts. Vite applies HMR and backend edits restart the server and migrations. This supports Windows network-share workspaces that Docker cannot bind-mount. If a network filesystem does not emit change events, use a local checkout or rebuild after editing. The detached startup command alone does not monitor source edits.
 
+On the supplied Windows machine, `G:` rejects both Docker bind mounts and file-watch notifications. Hot reload was verified from a local development copy at `C:\Users\AEDI024\AppData\Local\SweetyDockerDev`. To work there, open that directory and edit its files while running `docker compose watch --no-up`. Copy final source changes back to the repository before committing, or use a normal local Git checkout for development. Do not maintain edits in both copies at once. Detached startup/rebuilds continue to work from `G:`. No execution policies or administrator restrictions were changed.
+
 `node_modules` resides in named container volumes. On startup `npm ci` refreshes it from the image lockfile, avoiding stale dependencies after rebuilding. Package changes require regenerating the lockfile in a Docker container and rebuilding; never run host npm. For a workspace without bind-mount support, use `docker create`, `docker cp` to copy package files in, `docker start --attach` to run npm in that helper, and `docker cp` to copy the resulting lockfile back.
 
 Migrations use an advisory lock and one transaction, with applied versions recorded in `schema_migrations`. The seed is transactional and advisory-locked. It adds up to 180 sample entries covering today and the preceding 44 days, including the previous month. Repeating it on the same day does not duplicate entries or replace existing passwords. It preserves existing readings in occupied slots. Repeating on later days adds new days and does not delete history.
@@ -231,7 +233,10 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 - Use the real screenshots in `artifacts/screenshots/` after the browser verification run; these are generated from a working application, not mockups.
 - A public GitHub URL must be added to the final submission after the owner approves publishing. No repository has been published or assessment email sent by this project setup.
 - Review the technical discussion in [docs/INTERVIEW.md](docs/INTERVIEW.md).
+- Read the actual [verification results](docs/VERIFICATION.md) and [submission checklist](docs/SUBMISSION.md).
 - Include the README, `.env.example`, migrations, seed script, tests, screenshots, and meaningful Git history. Exclude `.env` and test credentials specific to your local machine.
+
+![Working Sweety dashboard with synthetic data](artifacts/screenshots/02-dashboard.png)
 
 ## Notes: assumptions and improvements
 
