@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, formatDate } from './api.js';
 afterEach(() => vi.unstubAllGlobals());
+it('turns proxy/network failures into useful messages and preserves cancellation', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+  await expect(api('/readings')).rejects.toThrow('Unable to connect to Sweety');
+  const abort = new DOMException('Cancelled', 'AbortError');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort));
+  await expect(api('/readings')).rejects.toBe(abort);
+});
+it('handles an HTML proxy error without exposing JSON parser internals', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token'); } }));
+  await expect(api('/readings')).rejects.toMatchObject({ status: 502, message: 'The server could not complete this request. Please try again.' });
+});
 describe('API client', () => {
   it('sends same-origin credentials and parses JSON', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ user: { name: 'Alice' } }) });

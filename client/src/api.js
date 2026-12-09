@@ -1,7 +1,11 @@
 export async function api(path, options = {}) {
-  const response = await fetch(`/api${path}`, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
+  let response;
+  try { response = await fetch(`/api${path}`, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...options.headers } }); }
+  catch (error) { if (error.name === 'AbortError') throw error; throw new Error('Unable to connect to Sweety. Please try again.'); }
   if (response.status === 204) return null;
-  const data = await response.json();
+  let data;
+  try { data = await response.json(); }
+  catch { const error = new Error('The server could not complete this request. Please try again.'); error.status = response.ok ? 502 : response.status; throw error; }
   if (!response.ok) {
     const error = new Error(data.details?.map(item => `${item.field}: ${item.message}`).join('; ') || data.error || 'Request failed');
     error.status = response.status; throw error;

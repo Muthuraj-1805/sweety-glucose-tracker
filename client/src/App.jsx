@@ -59,7 +59,7 @@ function Dashboard({ user, onLogout }) {
       setReport(summary); setChart(monthly ?? summary);
       if (entries) { setReadings(entries.readings); setTotal(entries.total); }
     } catch (error) {
-      if (error.name !== 'AbortError') { setError(error.message); setReport(null); setChart(null); if (error.status === 401) onLogout(); }
+      if (error.name !== 'AbortError') { setError(error.message); setReport(null); setChart(null); setReadings([]); setTotal(0); if (error.status === 401) onLogout(); }
     } finally { if (!signal?.aborted) setLoading(false); }
   }, [isDoctor, patientId, page, range, type, date, onLogout]);
   useEffect(() => { const controller = new AbortController(); load(controller.signal); return () => controller.abort(); }, [load]);
@@ -87,9 +87,9 @@ function Dashboard({ user, onLogout }) {
       </div>
       {error && <p role="alert" className="error">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
       {isDoctor && <label className="patient-selector">Assigned patient<select value={patientId} onChange={event => { setReport(null); setChart(null); setPatientId(event.target.value); }} disabled={patientLoading || !patients.length}>{!patients.length && <option value="">{patientLoading ? 'Loading patients…' : 'No patients assigned'}</option>}{patients.map(patient => <option key={patient.id} value={patient.id}>{patient.name}</option>)}</select></label>}
-      {!hasPatient && !patientLoading ? <div className="panel empty-table">No patients are assigned to you yet. Your administrator can manage assignments.</div> : <>
-        <div className="report-controls"><div className="tabs" aria-label="Report period">{Object.entries(reportTypes).map(([key, label]) => <button key={key} aria-pressed={key === type} className={key === type ? 'selected' : ''} onClick={() => setType(key)}>{label}</button>)}</div><label className="date-filter">Selected date<input aria-label="Report date" type="date" required value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }}/></label></div>
-        <p className="period-caption">{report && !loading ? `${reportTypes[type]} · ${formatDate(report.start)} – ${formatDate(new Date(new Date(`${report.endExclusive}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0,10))}` : 'Loading your report…'}</p>
+      {!hasPatient && !patientLoading ? <div className="panel empty-table">{error ? 'Assigned patients could not be loaded. Reload the page to try again.' : 'No patients are assigned to you yet. Your administrator can manage assignments.'}</div> : <>
+        <div className="report-controls"><div className="tabs" role="group" aria-label="Report period">{Object.entries(reportTypes).map(([key, label]) => <button key={key} aria-pressed={key === type} className={key === type ? 'selected' : ''} onClick={() => setType(key)}>{label}</button>)}</div><label className="date-filter">Selected date<input aria-label="Report date" type="date" required value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }}/></label></div>
+        <p className="period-caption">{loading ? 'Loading your report…' : report ? `${reportTypes[type]} · ${formatDate(report.start)} – ${formatDate(new Date(new Date(`${report.endExclusive}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0,10))}` : 'Report unavailable.'}</p>
         <Stats report={report} loading={loading}/>
         {!loading && report?.count === 0 && <p className="report-empty" role="status">No readings for this period. {isDoctor ? 'Choose another date to explore this patient’s reports.' : 'Add a reading or choose another date to begin.'}</p>}
         {type === 'daily' && <DailyReadings report={report} loading={loading}/>}
@@ -101,7 +101,7 @@ function Dashboard({ user, onLogout }) {
         <p className="mobile-table-hint">Swipe the table to see all reading details and actions.</p>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Reading history, scroll horizontally for all columns"><table><thead><tr><th>Date</th><th>Glucose</th><th>Time slot</th><th>Notes</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{readings.map(reading => <tr key={reading.id}>
           <td>{formatDate(reading.date)}</td><td><strong>{reading.value}</strong> <span className="muted">mg/dl</span></td><td><span className={`context-badge ${reading.slot}`}>{slots[reading.slot]}</span></td><td className="notes-cell">{reading.notes || '—'}</td><td className="row-actions"><button aria-label={`Edit reading ${reading.value}`} onClick={() => setModal(reading)}>Edit</button><button aria-label={`Delete reading ${reading.value}`} onClick={() => { setDeleteError(''); setDeleting(reading); }}>Delete</button></td>
-        </tr>)}</tbody></table>{!readings.length && <div className="empty-table">{loading ? 'Loading readings…' : 'No readings here yet. Add your first one to begin.'}</div>}</div>
+        </tr>)}</tbody></table>{!readings.length && <div className="empty-table">{loading ? 'Loading readings…' : error ? 'Reading history could not be loaded.' : 'No readings here yet. Add your first one to begin.'}</div>}</div>
         <div className="pagination"><span>{total ? `${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total}` : '0 readings'}</span><div><button className="secondary" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><button className="secondary" disabled={page * 10 >= total || loading} onClick={() => setPage(page + 1)}>Next</button></div></div>
       </section>}
       <footer><Brand/><span>Your readings. Your rhythm.</span><span>Recorded in mg/dl · India time (IST)</span></footer>
