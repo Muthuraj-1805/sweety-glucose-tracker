@@ -1,0 +1,15 @@
+FROM node:24.11.1-bookworm-slim
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+WORKDIR /workspace/server
+COPY server/package*.json ./
+RUN npm ci
+WORKDIR /workspace/client
+COPY client/package*.json ./
+RUN npm ci && npx playwright install --with-deps chromium
+WORKDIR /workspace
+COPY server ./server
+COPY client ./client
+COPY scripts ./scripts
+RUN chown -R node:node /workspace /ms-playwright
+USER node
+CMD ["sh", "/workspace/scripts/test.sh"]

@@ -1,0 +1,27 @@
+{
+  "name": "sweety-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "migrate": "node src/migrate.js",
+    "seed": "node src/seed.js",
+    "worker": "node src/worker.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "lint": "node --check src/app.js && node --check src/index.js && node --check src/worker.js"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.2",
+    "bullmq": "5.61.2",
+    "cookie-parser": "1.4.7",
+    "express": "5.1.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.1.0",
+    "ioredis": "5.8.2",
+    "jsonwebtoken": "9.0.2",
+    "pg": "8.16.3",
+    "zod": "4.6.7"
+  }
+}

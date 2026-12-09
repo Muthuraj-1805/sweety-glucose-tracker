@@ -1,0 +1,159 @@
+name: sweety
+services:
+  postgres:
+    image: postgres:17.6-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sweety}
+      POSTGRES_USER: ${POSTGRES_USER:-sweety}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  backend:
+    build: ./server
+    init: true
+    environment: &backend-env
+      NODE_ENV: development
+      PORT: 5000
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-sweety}
+      PGUSER: ${POSTGRES_USER:-sweety}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      REDIS_ENABLED: ${REDIS_ENABLED:-false}
+      REDIS_URL: redis://redis:6379
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@sweety.example}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    ports:
+      - '127.0.0.1:${BACKEND_PORT:-5000}:5000'
+    volumes:
+      - backend_modules:/app/node_modules
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server/src
+          target: /app/src
+          initial_sync: true
+        - action: sync+restart
+          path: ./server/migrations
+          target: /app/migrations
+          initial_sync: true
+        - action: rebuild
+          path: ./server/package-lock.json
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
+  frontend:
+    build: ./client
+    init: true
+    environment:
+      API_PROXY_TARGET: http://backend:5000
+      CHOKIDAR_USEPOLLING: 'true'
+    ports:
+      - '127.0.0.1:${FRONTEND_PORT:-5173}:5173'
+    volumes:
+      - frontend_modules:/app/node_modules
+    develop:
+      watch:
+        - action: sync
+          path: ./client/src
+          target: /app/src
+          initial_sync: true
+        - action: sync+restart
+          path: ./client/vite.config.js
+          target: /app/vite.config.js
+        - action: sync
+          path: ./client/index.html
+          target: /app/index.html
+        - action: rebuild
+          path: ./client/package-lock.json
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4.6-bookworm
+    profiles: [bonus]
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  worker:
+    build: ./server
+    profiles: [bonus]
+    init: true
+    command: [npm, run, worker]
+    environment:
+      <<: *backend-env
+      REDIS_ENABLED: 'true'
+    depends_on:
+      redis: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+  postgres-test:
+    image: postgres:17.6-bookworm
+    profiles: [test]
+    networks: [test]
+    environment:
+      POSTGRES_DB: sweety_test
+      POSTGRES_USER: sweety_test
+      POSTGRES_PASSWORD: isolated-test-password
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U sweety_test -d sweety_test]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    profiles: [test]
+    init: true
+    environment:
+      NODE_ENV: test
+      PGHOST: postgres-test
+      PGDATABASE: sweety_test
+      PGUSER: sweety_test
+      PGPASSWORD: isolated-test-password
+      JWT_SECRET: isolated-test-only-secret-at-least-32-characters
+      APP_ORIGIN: http://localhost:4173
+      API_PROXY_TARGET: http://127.0.0.1:5000
+      REDIS_ENABLED: 'false'
+      DEMO_EMAIL: demo@sweety.example
+      DEMO_PASSWORD: synthetic-demo-password
+    depends_on:
+      postgres-test: { condition: service_healthy }
+    networks: [test]
+networks:
+  default: {}
+  test: {}
+volumes:
+  postgres_data:
+  postgres_test_data:
+  redis_data:
+  backend_modules:
+  frontend_modules:
