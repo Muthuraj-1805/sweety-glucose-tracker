@@ -16,7 +16,7 @@ The runner exited **0**. Results:
 | --- | --- |
 | Backend integration tests against isolated PostgreSQL | **20 passed, 0 failed** |
 | Frontend Vitest / React Testing Library tests | **16 passed, 0 failed**, including 11 reading-form tests |
-| Chromium tests against the production frontend and test API | **2 passed, 0 failed**; 38.6 seconds |
+| Chromium tests against the production frontend and test API | **2 passed, 0 failed**; 18.3 seconds |
 | Backend syntax checks | Passed |
 | Frontend ESLint | Passed |
 | Production Vite build (`NODE_ENV=production`) | Passed, no chunk-size warning |
@@ -55,6 +55,7 @@ All seven assessment bonuses are implemented:
 - Health worked directly and through Vite's proxy. Live synthetic-account authentication, CRUD, and all three report routes passed through both paths.
 - All **180** development demo readings survived container recreation and a full PostgreSQL/backend/frontend restart. The ordered reading-content fingerprint remained **`51789b9c565aba49392dd67246f92437`**. The development database was never truncated or used for destructive automated test setup.
 - Local credentials were absent from tracked files and Git history; `.env` is ignored. Synthetic isolated-test credentials are intentionally separate from development credentials.
+- After verification, the isolated test database and optional Redis/worker were stopped. Only the three healthy core services remain running; the 180-reading development fingerprint is unchanged.
 - No host Node/npm/PostgreSQL/Redis installation or host dependency installation was performed. No database volumes were deleted. No Windows execution policies were changed.
 
 ## Real screenshots

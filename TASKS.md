@@ -19,7 +19,7 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Verify persistence through restart and container recreation (180 readings, identical fingerprint; core healthy with optional services stopped).
 - [x] Capture six real screenshots and prepare submission instructions in docs/SUBMISSION.md.
 - [x] Update Docker README, architecture, Notes, and interview explanation.
-- [ ] Review tracked files for secrets and commit final verified changes.
+- [x] Review tracked files and Git history for local secrets; commit final verified code, documentation, and six real screenshots.
 - [ ] User approval and GitHub credentials: publish public repository (not authorized yet).
 - [ ] User approval: submit assessment (not authorized yet).
 
