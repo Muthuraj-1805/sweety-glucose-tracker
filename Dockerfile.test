@@ -7,9 +7,10 @@ WORKDIR /workspace/client
 COPY client/package*.json ./
 RUN npm ci && npx playwright install --with-deps chromium
 WORKDIR /workspace
-COPY server ./server
-COPY client ./client
-COPY scripts ./scripts
-RUN mkdir -p /workspace/artifacts && chown -R node:node /workspace /ms-playwright
+COPY --chown=node:node server ./server
+COPY --chown=node:node client ./client
+COPY --chown=node:node scripts ./scripts
+RUN mkdir -p /workspace/artifacts /workspace/client/node_modules/.vite /workspace/client/node_modules/.vite-temp \
+    && chown node:node /workspace /workspace/server /workspace/client /workspace/artifacts /workspace/client/node_modules/.vite /workspace/client/node_modules/.vite-temp
 USER node
 CMD ["sh", "/workspace/scripts/test.sh"]

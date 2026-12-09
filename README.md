@@ -1,12 +1,12 @@
-# Sweety
+# Sweety · Blood Glucose Tracker
 
-A private glucose journal with a React/Vite/Tailwind frontend, Express API, PostgreSQL, and optional Redis/BullMQ reminders. All dependency installation, application commands, builds, migrations, seed scripts, and tests run inside Docker. No host Node.js, npm, database, or Redis installation is needed.
+A responsive teal-and-white glucose journal for the Kenpath Junior Full Stack Developer assessment. Patients can record up to four daily readings, view their history, and explore daily, month-to-date, and **previous calendar month** reports. Assigned doctors have report-only access. All data in the seed and screenshots is synthetic. The application provides no diagnosis or treatment recommendations.
 
-**Assessment scope:** Only the Docker-first request was supplied. The referenced original Kenpath assessment and master prompt were not present. Until those are supplied, the implemented three report types are **daily, weekly, and monthly** summaries. This is a documented assumption, not verified assessment compliance.
+Stack: React 19, Vite, JavaScript, Tailwind CSS, Recharts, Node.js 24 LTS, Express, PostgreSQL 17, bcrypt, JWT cookies, Docker Compose, and optional Redis 7/BullMQ. Dependencies are pinned in npm lockfiles. Application processes run as the unprivileged `node` user.
 
-## Fresh machine
+## Fresh-machine Docker setup
 
-Prerequisites: Docker with Docker Compose v2.32+ (Docker Desktop using Linux containers on Windows), a browser, and a copy of this repository. Git is needed only if cloning or making commits. Verify the engine first:
+Only Docker with Compose v2.32+, a browser, and access to the source are required on the host. On Windows, use Docker Desktop with Linux containers. Git is needed only for cloning and commits. **Do not install Node.js, npm, PostgreSQL, Redis, or application dependencies on the host.**
 
 ```powershell
 docker --version
@@ -14,169 +14,230 @@ docker compose version
 docker info
 ```
 
-On Windows, create `.env` with independent random local credentials using the container-based helper:
+Start Docker Desktop if the last command cannot connect to the engine. Do not bypass administrator security policies.
+
+Create `.env` on a fresh checkout. If PowerShell scripts are permitted, run ` .\scripts\init-env.ps1 `; it refuses to overwrite an existing file. If scripts are restricted, run these individual Docker commands without changing the execution policy:
 
 ```powershell
-.\scripts\init-env.ps1
+docker create --name sweety-env --workdir /app node:24.11.1-bookworm-slim node /app/env.mjs
+docker cp scripts/env.mjs sweety-env:/app/env.mjs
+docker start --attach sweety-env | Set-Content -LiteralPath .env -Encoding ascii
+docker rm sweety-env
 ```
 
-It refuses to overwrite an existing `.env`. If your administrator restricts PowerShell scripts, do not change execution policies: copy `.env.example` to `.env` in your editor instead. On any platform, you can generate independent random values inside a container and paste them as `POSTGRES_PASSWORD`, `JWT_SECRET`, and `DEMO_PASSWORD`:
+This generates random local database, JWT, demo patient, and demo doctor credentials **inside Docker**. Run it only when `.env` does not yet exist. Alternatively, copy `.env.example` in your editor and fill its empty credentials with independent random values. For bash, the `docker start --attach sweety-env` output can be redirected with `> .env`. `.env` is ignored by Git and excluded from build contexts.
 
-```powershell
-docker run --rm node:24.11.1-bookworm-slim node -e 'console.log(require(\"node:crypto\").randomBytes(24).toString(\"hex\"))'
-```
+| Environment variable | Meaning |
+| --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER` | Development database identity; defaults `sweety` |
+| `POSTGRES_PASSWORD` | Required unique database password |
+| `JWT_SECRET` | Required random secret, at least 32 characters |
+| `FRONTEND_PORT`, `BACKEND_PORT` | Optional host ports, default 5173 and 5000 |
+| `REDIS_ENABLED` | Optional cache switch, default `false` |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | Synthetic patient seed login; password 10–72 UTF-8 bytes |
+| `DEMO_DOCTOR_EMAIL`, `DEMO_DOCTOR_PASSWORD` | Optional doctor seed login; doctor is created only when both are set |
 
-The example above escapes quotes for Windows PowerShell 5.1; in bash or PowerShell 7's standard native-argument mode remove the backslashes. Run the command separately for each value. `JWT_SECRET` must be at least 32 characters. Choose a demo password between 10 and 72 UTF-8 bytes. The demo email defaults to `demo@sweety.example`. `.env` is ignored by Git and excluded from build contexts. Never paste real credentials into tracked files.
-
-Start the complete core app:
+Start the complete core application:
 
 ```powershell
 docker compose up --build -d
 docker compose ps
-```
-
-- Frontend: <http://localhost:5173>
-- Backend health: <http://localhost:5000/api/health>
-- Proxied health, through Vite: <http://localhost:5173/api/health>
-
-Create an account in the browser, or seed the synthetic demo account:
-
-```powershell
 docker compose exec backend npm run seed
 ```
 
-Sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from your local `.env`. Seeding creates 56 synthetic readings over the preceding 14 days. Repeating it does not duplicate sample rows or overwrite an existing account password. It uses a transaction and an advisory lock. Seeds are deliberate, never automatic at startup.
+Open <http://localhost:5173>. Register your own account or use `DEMO_EMAIL` and `DEMO_PASSWORD` from your private `.env`. With doctor seed variables configured, sign in with those to view the assigned demo patient's reports.
 
-The API runs migrations automatically before starting. Migrations are numbered SQL files, applied once in an advisory-locked transaction and tracked in `schema_migrations`. Run them explicitly with:
+- API base: <http://localhost:5000/api>
+- Backend readiness: <http://localhost:5000/api/health>
+- Frontend/API integration: <http://localhost:5173/api/health>
+
+The backend automatically applies numbered migrations before accepting traffic. PostgreSQL readiness gates the backend; backend readiness gates the frontend. Vite listens on `0.0.0.0` and proxies `/api` to `http://backend:5000`. Database and Redis ports are not exposed to the host. Application HTTP ports bind only to `127.0.0.1`.
+
+## Development, database, and operations
 
 ```powershell
-docker compose exec backend npm run migrate
-```
-
-## Development and operations
-
-```powershell
-# Sync source changes and reload running development containers (leave running).
+# Sync edited source into containers and enable development reloads.
 docker compose watch
 
-# Inspect logs.
+# Follow service logs.
 docker compose logs -f frontend backend
 
-# Rebuild after changes to images or dependencies.
+# Rebuild/recreate after source, image, or dependency changes.
 docker compose up --build -d
 
-# Stop containers while retaining them and all data.
-docker compose stop
+# Apply migrations manually (normally automatic).
+docker compose exec backend npm run migrate
 
-# Start stopped containers.
+# Seed or safely repeat the seed.
+docker compose exec backend npm run seed
+
+# Stop; keep containers and data.
+docker compose stop
 docker compose start
 
-# Remove this project's containers and networks; retain data volumes.
+# Remove project containers/networks; preserve all data volumes.
 docker compose down
 
-# Container-only code checks.
+# Code checks inside containers.
 docker compose exec backend npm run lint
 docker compose exec frontend npm run lint
 ```
 
-Source is copied into images, then **Compose Watch** syncs edited source into running containers. This works without host bind mounts, including Windows network-share workspaces that Docker Desktop cannot mount. Frontend changes use Vite HMR; backend changes restart the process and rerun migrations. Run `docker compose watch` in a second terminal for development. A basic detached startup does not itself watch your source files. On network filesystems that do not emit change events, rebuild with `docker compose up --build -d` after editing or use a local checkout.
+Run `docker compose watch` in a second terminal for hot reloading. Images contain the source; Compose Watch streams edits without bind mounts. Vite applies HMR and backend edits restart the server and migrations. This supports Windows network-share workspaces that Docker cannot bind-mount. If a network filesystem does not emit change events, use a local checkout or rebuild after editing. The detached startup command alone does not monitor source edits.
 
-Dependencies are installed inside images and named `node_modules` volumes. Startup reruns `npm ci` against the image lockfile so recreating a container after a dependency change cannot silently keep stale dependencies. Package changes require regenerating the lockfile inside a container and rebuilding. One way without any host dependency installation is to copy `package.json` into a temporary Node container, run `npm install --package-lock-only --ignore-scripts` there, and copy the lockfile back with `docker cp`. Never run host npm commands.
+`node_modules` resides in named container volumes. On startup `npm ci` refreshes it from the image lockfile, avoiding stale dependencies after rebuilding. Package changes require regenerating the lockfile in a Docker container and rebuilding; never run host npm. For a workspace without bind-mount support, use `docker create`, `docker cp` to copy package files in, `docker start --attach` to run npm in that helper, and `docker cp` to copy the resulting lockfile back.
 
-Application containers run as the unprivileged `node` user. Docker init forwards termination signals; the API drains HTTP requests and closes database/cache connections on SIGTERM/SIGINT. The worker closes its queue and database connections. PostgreSQL and Redis have no published host ports. HTTP ports bind only to `127.0.0.1`.
+Migrations use an advisory lock and one transaction, with applied versions recorded in `schema_migrations`. The seed is transactional and advisory-locked. It adds up to 180 sample entries covering today and the preceding 44 days, including the previous month. Repeating it on the same day does not duplicate entries or replace existing passwords. It preserves existing readings in occupied slots. Repeating on later days adds new days and does not delete history.
 
-`FRONTEND_PORT` and `BACKEND_PORT` may be changed in `.env` if ports are occupied. Vite proxies `/api` requests to `http://backend:5000` on the container network. Containers connect to `postgres`, `postgres-test`, and `redis`, never to host `localhost`. Health checks gate API and frontend startup on database/API readiness.
+The `postgres_data` named volume survives restarts, container recreation, rebuilds, and `docker compose down`. Test data and Redis use separate named volumes. **Do not run `docker compose down -v`** unless you deliberately intend to destroy this project's data. No project script deletes database volumes. Changing credentials in `.env` does not modify an initialized PostgreSQL database; retain the original values or intentionally administer it.
 
-## Data and reports
+Docker init forwards signals. SIGTERM/SIGINT drains API requests and closes database/cache connections; the worker closes its jobs/queue/database. Graceful shutdown has a bounded timeout.
 
-Registration/login use bcrypt password hashes and a one-day JWT in an HttpOnly, SameSite=Strict cookie. Every reading and report query is scoped to the authenticated user. Cross-origin write requests are rejected. Production-mode cookies require HTTPS (`NODE_ENV=production`). The supplied Compose application is a local development deployment.
+## Required behavior
 
-Readings accept a glucose value of 20–600 mg/dL (up to two decimal places), timestamp, context (`fasting`, `before_meal`, `after_meal`, `bedtime`, or `other`), and optional notes up to 500 characters. This numeric range is an input constraint, not clinical advice. Future readings are rejected, allowing one minute of clock skew. The UI uses local timestamps for entry and display; report boundaries and inclusive date filters use UTC. Lists are paginated and date-filterable.
+Each patient has four slots per calendar date:
 
-All reports contain count, arithmetic mean rounded to two decimal places, minimum, maximum, and a daily-average series. Daily reports cover the selected UTC day. Weekly reports start Monday and end before the following Monday. Monthly reports cover the calendar month. The date selects a containing period; the end timestamp is exclusive. Missing-day points are omitted. Empty reports return a zero count and null average/min/max.
+1. Morning (fasting): `morning`
+2. After breakfast: `after_breakfast`
+3. After lunch: `after_lunch`
+4. After dinner: `after_dinner`
 
-| Route | Purpose |
+Values must be whole numbers from 40 through 600 mg/dl. The form and API use the assessment's exact messages for missing values, out-of-range/decimal values, duplicate slots, full days, and future dates. Editing excludes the edited record from availability checks but enforces all other rules. API writes lock the patient's database row inside a transaction. Database integer/check/unique constraints independently guarantee valid values, permitted slots, and no more than four entries per day. A database trigger rejects future dates. Both date and slot are required; impossible dates are rejected. Optional notes are limited to 500 characters.
+
+Reading dates are date-only values. UTC defines "today" consistently on the client, API, seed, and reminder worker; the date itself is never shifted by browser timezone. All report ends are exclusive internally and displayed inclusively in the dashboard.
+
+| Report | Range for selected date 15 October 2026 |
 | --- | --- |
-| `GET /api/health` | Database readiness and optional cache status |
-| `POST /api/auth/register` | `{name,email,password}` |
-| `POST /api/auth/login` | `{email,password}` |
-| `POST /api/auth/logout` | Clear session cookie |
-| `GET /api/auth/me` | Signed-in user |
-| `GET /api/readings?from=YYYY-MM-DD&to=YYYY-MM-DD&limit=50&offset=0` | List own readings; max limit 100 |
-| `POST /api/readings` | `{value,measuredAt,context,notes?}`; timestamp in ISO 8601 with timezone |
-| `GET /api/readings/:id` | Read own entry |
-| `PUT /api/readings/:id` | Replace own entry with the same payload as create |
-| `DELETE /api/readings/:id` | Delete own entry |
-| `GET /api/reports/daily?date=YYYY-MM-DD` | Daily summary |
-| `GET /api/reports/weekly?date=YYYY-MM-DD` | Weekly summary |
-| `GET /api/reports/monthly?date=YYYY-MM-DD` | Monthly summary |
+| Daily | 15 October only, with each slot and value listed |
+| Month to date | 1–15 October inclusive |
+| Previous month (`monthly`) | **1–30 September**, regardless of the selected October day |
 
-## Automated tests and production build
+Reports return highest, lowest, arithmetic mean rounded to **one decimal place**, and count. The UI keeps the average's trailing `.0`. Empty reports show friendly messages, zero count, and null statistics. Date calculations handle month/year boundaries and leap years. The monthly Recharts chart plots separate slot lines for the entire previous month, with actual values in tooltips; the report statistics can independently show any of the three periods.
+
+Authentication uses bcrypt cost 12 and a one-day JWT in an HttpOnly/SameSite=Strict cookie. Passwords are never stored in plaintext or returned by the API. Registration cannot set a role. Authenticated patient queries always include their own user ID. Patients cannot request another patient's reports. Doctors can list assigned patient names and view their reports, including daily reading details; they cannot access the patient reading-history API or create/edit/delete entries. Assignment authorization is rechecked before cache access, so revoking an assignment removes access even if a report was cached.
+
+The demo doctor assignment is created by the seed. There is no public role-change or assignment endpoint. In a real deployment an administrator would provision doctors and assignments through a controlled administrative workflow. The local development stack uses HTTP; production cookie security is enabled by `NODE_ENV=production` and requires HTTPS.
+
+## API reference
+
+| Method and route | Payload or query |
+| --- | --- |
+| `GET /api/health` | PostgreSQL readiness; optional cache status |
+| `POST /api/auth/register` | `{name,email,password}`; password 10–72 bytes |
+| `POST /api/auth/login` | `{email,password}` |
+| `POST /api/auth/logout` | Clear browser session cookie |
+| `GET /api/auth/me` | Signed-in identity and role |
+| `GET /api/readings` | `page`, `limit` (1–100), optional inclusive `from`/`to` dates |
+| `POST /api/readings` | `{date:"2026-10-15",slot:"after_lunch",value:125,notes?:"..."}` |
+| `GET /api/readings/:id` | Own reading |
+| `PUT /api/readings/:id` | Full replacement using the create payload |
+| `DELETE /api/readings/:id` | Own reading; returns 204 |
+| `GET /api/reports/daily` | `date=YYYY-MM-DD` |
+| `GET /api/reports/month-to-date` | `date=YYYY-MM-DD` |
+| `GET /api/reports/monthly` | `date=YYYY-MM-DD`; previous calendar month |
+| `GET /api/patients` | Doctor's assigned patients only |
+
+Doctors must add `patientId=<assigned UUID>` to report queries. Validation errors return 400, authentication failures 401, denied role/assignment access 403, missing or other-user reading IDs 404, and duplicate/full-day conflicts 409. All SQL user inputs are parameterized. Cross-origin write requests are rejected and authentication attempts are rate limited.
+
+## Container-only tests and production build
 
 ```powershell
 docker compose --profile test run --build --rm test
 ```
 
-The `test` image runs migrations twice, backend integration tests, backend and frontend lint, frontend unit/component tests, demo seeding twice, a production frontend build, then headless Chromium tests against that production build and a test API. The browser test exercises registration, login/logout, CRUD, all report selectors, account isolation, and mobile layout. API integration tests verify authentication, validation, exact report calculations, period boundaries, pagination, mutation versions, and cross-user isolation.
+The runner applies migrations, runs API integration tests and syntax checks, seeds demo data twice, runs ESLint and frontend unit/component/form tests, builds the production frontend, then starts a test API and Vite preview for real Chromium tests. No test setup uses the development database. `postgres-test` and `test` share a separate test-only network and volume; the runner's destructive test setup refuses to run unless `NODE_ENV=test`, `PGHOST=postgres-test`, and `PGDATABASE=sweety_test` all match. Only isolated test users/readings are truncated.
 
-`postgres-test` and the runner share a **separate test-only network and named database volume**. The test process refuses destructive setup unless its environment is exactly `NODE_ENV=test`, `PGHOST=postgres-test`, and `PGDATABASE=sweety_test`. It truncates only test users/readings. The development database is not connected to the test network. Test results are available in runner logs. To preserve failed browser traces, omit `--rm`, then copy `/workspace/client/test-results` from that stopped runner using `docker cp`.
+Coverage includes authentication/hash verification, unauthorized access, patient and doctor isolation, reading CRUD, all required validation errors and boundaries, concurrent inserts, pagination, exact report calculations and rounding, empty periods, leap/year/month boundaries, database constraints, seed idempotence, React Testing Library form validation, frontend/API integration, production-browser flows, mobile layout, and screenshots of synthetic data.
 
-Run only the frontend production build:
+For reusable test artifacts:
+
+```powershell
+docker compose --profile test run --name sweety-verification test
+docker cp sweety-verification:/workspace/artifacts ./artifacts
+# On failure, optionally copy Chromium traces:
+docker cp sweety-verification:/workspace/client/test-results ./test-results
+# Remove only the stopped runner when finished; its database volume is retained.
+docker rm sweety-verification
+```
+
+Run a standalone production frontend build:
 
 ```powershell
 docker compose exec frontend npm run build
-# Or build the standalone production-build image stage:
 docker build --target production-build -t sweety-client-build ./client
 ```
 
+`production-build` contains compiled assets; Vite/preview here is used for local assessment review. A public production deployment would use a static server/reverse proxy and HTTPS.
+
 ## Optional Redis and BullMQ
 
-Set `REDIS_ENABLED=true` in `.env`, then:
+Core authentication, CRUD, reports, doctor views, and charts work without these services. To enable the bonus services, set `REDIS_ENABLED=true` in `.env` and run:
 
 ```powershell
 docker compose --profile bonus up --build -d
 docker compose logs -f worker redis
 ```
 
-Redis caches reports for five minutes. Cache keys include the user and a report version incremented in the same database transaction as each reading mutation, so stale keys become unreachable even if Redis is down during the mutation. Old keys expire. When Redis is disabled or unreachable the API computes reports from PostgreSQL. Health stays green if the database is available. The bonus profile controls creation of Redis and the worker; `REDIS_ENABLED` controls whether the core API attempts cache access. The flag is explicit because Compose profiles do not inject environment settings into other services.
+The explicit flag controls API cache use; the Compose profile controls creation of Redis and the worker. Profiles do not automatically inject environment into other services.
 
-The BullMQ worker logs one reminder per user with fewer than four readings in the current UTC day at 20:00 UTC. It logs user IDs, not emails or glucose values, and sends no external messages. Scheduling is idempotent via `upsertJobScheduler`. To enqueue an immediate check for verification:
+Reports are cached for five minutes. A report version is incremented in the **same PostgreSQL transaction** as every successful create/update/delete and seed. The cache key includes patient ID, version, report type, and selected date. Mutation immediately makes old cached results unreachable; stale keys expire. This remains safe when Redis is offline during a mutation. Redis errors fall back to PostgreSQL. Health remains green when the database is available. Reports are computed from a repeatable-read transaction so statistics and individual entries describe the same database snapshot.
+
+BullMQ logs a reminder for each patient with fewer than four readings today at 20:00 UTC. It sends no email or external messages and logs no glucose values or emails. `upsertJobScheduler` keeps the daily schedule idempotent. To enqueue an immediate verification job:
 
 ```powershell
 docker compose --profile bonus run --rm -e REMINDER_RUN_ONCE=true worker
 ```
 
-That command also runs a worker and remains attached; stop it with Ctrl+C after observing the completed job (or see the normal worker logs if the existing worker processes the job). To return to core only, set `REDIS_ENABLED=false`, stop the optional services with `docker compose --profile bonus stop worker redis`, then `docker compose up -d` to recreate the API with the new flag.
+This also starts a worker; stop it with Ctrl+C after completion. The already-running worker may process the job, so check `docker compose logs worker` too. To return to core only, set `REDIS_ENABLED=false`, run `docker compose --profile bonus stop worker redis`, then `docker compose up -d`.
 
-## Persistence and troubleshooting
+## Troubleshooting
 
-- `sweety_postgres_data` persists the development database through container restarts, recreation, rebuilding, and `docker compose down`. Test data and Redis have their own volumes. **Do not run `docker compose down -v`** unless you deliberately intend to destroy this project's stored data. No project scripts delete database volumes.
-- Changing `POSTGRES_PASSWORD`, `POSTGRES_USER`, or `POSTGRES_DB` in `.env` does not change an already-initialized PostgreSQL volume. Keep the original values or deliberately administer the database; rebuilding does not reset it.
-- If `docker info` fails, start Docker Desktop, select Linux containers, and wait for the engine. Resolve Docker permissions through your administrator; do not bypass Windows security policies.
-- If Docker cannot bind-mount a mapped drive, use the supplied Compose Watch configuration; it does not bind-mount source. For unreliable network-share file events, use a local source copy or rebuild after edits.
-- For a port conflict, change the appropriate `.env` port and recreate containers. Open the frontend through `localhost`, matching `APP_ORIGIN`; accessing through an alternate hostname may cause origin rejection.
-- For database or API startup failures, inspect `docker compose logs postgres backend` and `docker compose ps`. Empty required environment values are rejected by Compose; short JWT secrets are rejected by the API.
-- If image or npm downloads fail, check Docker Desktop proxy/network access to Docker Hub, npm, Debian, and Playwright's browser distribution. Retry the build after connectivity is restored.
-- On constrained Docker Desktop installations, allow enough memory/disk for Chromium and image builds. The test service installs its browser and OS dependencies in the image, never on the host.
+- **Docker unavailable:** start Docker Desktop and select Linux containers. Resolve permissions with your administrator; do not bypass policies.
+- **PowerShell script blocked:** use the individual Docker environment commands above. No execution-policy changes are needed.
+- **Mapped-drive mount error:** the supplied Watch setup has no source bind mounts. Rebuild after edits if the network share does not emit watch events, or use a local checkout.
+- **Port conflict:** change `FRONTEND_PORT` or `BACKEND_PORT` in `.env`, recreate containers, and use the corresponding URL. Use `localhost` in the browser to match the configured origin.
+- **Unhealthy backend:** inspect `docker compose logs postgres backend`. Compose rejects missing database credentials, and the API rejects JWT secrets shorter than 32 characters.
+- **Credentials stopped working after editing `.env`:** PostgreSQL initializes credentials only on its first empty-volume startup; rebuilding does not reset passwords or stored data.
+- **Download/build errors:** check Docker Desktop's proxy and network access to Docker Hub, npm, Debian, and Playwright distributions. Retry after connectivity is restored.
+- **Resource pressure:** Chromium and image layers require sufficient Docker Desktop disk/RAM. Browser/OS dependencies are installed only inside the test image.
 
-## Container architecture
+## Container network
 
 ```mermaid
 flowchart LR
-  Browser[Browser] -->|localhost:5173| Frontend[frontend: Vite / React / Tailwind]
-  Browser -->|localhost:5000/api/health| Backend[backend: Express / Node 24]
-  subgraph Core_network[Compose default network]
-    Frontend -->|/api proxy: backend:5000| Backend
-    Backend -->|postgres:5432| Postgres[(PostgreSQL 17)]
-    Backend -. optional cache .-> Redis[(Redis 7: bonus profile)]
-    Worker[BullMQ worker: bonus profile] --> Redis
-    Worker --> Postgres
+  Browser -->|localhost:5173| Frontend
+  Browser -->|localhost:5000/api/health| API
+  subgraph Core[Default Docker network]
+    Frontend[React / Vite / Tailwind / Recharts] -->|/api proxy: backend:5000| API[Express / Node 24]
+    API -->|postgres:5432| DB[(PostgreSQL 17)]
+    API -. optional cached reports .-> Redis[(Redis 7: bonus)]
+    Worker[BullMQ worker: bonus] --> Redis
+    Worker --> DB
   end
-  Postgres --> Data[(postgres_data volume)]
-  subgraph Test_network[Isolated test network: test profile]
-    Test[Runner: Node tests / Vitest / Chromium] --> TestDB[(postgres-test:5432)]
+  DB --> Data[(Persistent postgres_data)]
+  subgraph Isolated[Separate test network]
+    Test[API tests / RTL / Vitest / Chromium] --> TestDB[(postgres-test)]
   end
-  TestDB --> TestData[(postgres_test_data volume)]
+  TestDB --> TestData[(Separate postgres_test_data)]
 ```
 
-Pinned image tags and npm lockfiles make builds repeatable. Maintain these pins with reviewed updates. Node's LTS schedule is documented by [Node.js](https://nodejs.org/en/about/previous-releases); reminder scheduling follows the [BullMQ job scheduler documentation](https://docs.bullmq.io/guide/job-schedulers/).
+Node's release policy is documented by [Node.js](https://nodejs.org/en/about/previous-releases). Reminder scheduling follows [BullMQ job schedulers](https://docs.bullmq.io/guide/job-schedulers/).
+
+## Submission and interview preparation
+
+Target completion: **10 December 2026**. Official deadline: **11 December 2026**.
+
+- Track implementation and verification in [TASKS.md](TASKS.md).
+- Use the real screenshots in `artifacts/screenshots/` after the browser verification run; these are generated from a working application, not mockups.
+- A public GitHub URL must be added to the final submission after the owner approves publishing. No repository has been published or assessment email sent by this project setup.
+- Review the technical discussion in [docs/INTERVIEW.md](docs/INTERVIEW.md).
+- Include the README, `.env.example`, migrations, seed script, tests, screenshots, and meaningful Git history. Exclude `.env` and test credentials specific to your local machine.
+
+## Notes: assumptions and improvements
+
+- "Today" uses UTC consistently; per-patient timezones would be a useful addition for deployment across regions.
+- Input slots, integer limits, report definitions, and error messages follow the supplied original assessment. Notes are an optional usability addition.
+- Passwords require at least ten characters. JWTs expire after one day. Logout clears the cookie; individual token revocation before expiry is not implemented.
+- Doctor provisioning/assignment is administrative and demonstrated through the seed. With more time, add an audited administrator interface and assignment revocation controls.
+- Production work would add HTTPS/static hosting, managed secrets, least-privilege migration/runtime database accounts, account recovery, audited access, backup/restore verification, broader accessibility coverage, and dependency updates through CI.
+- Redis and BullMQ remain optional and independently recoverable. This is an assessment/demo application, not a clinical decision system.

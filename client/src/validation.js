@@ -2,7 +2,7 @@ import { slots, today } from './api.js';
 export function validateReading(data, existing = [], id = null) {
   if (data.value === '' || data.value === undefined || data.value === null) return 'Please enter a glucose value.';
   const value = Number(data.value);
-  if (!Number.isInteger(value) || value < 40 || value > 600) return 'Value must be between 40 and 600 mg/dl.';
+  if (!/^\d+$/.test(String(data.value)) || !Number.isInteger(value) || value < 40 || value > 600) return 'Value must be between 40 and 600 mg/dl.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date ?? '') || Number.isNaN(Date.parse(`${data.date}T00:00:00Z`)) || new Date(`${data.date}T00:00:00Z`).toISOString().slice(0,10) !== data.date) return 'Please enter a valid date.';
   if (data.date > today()) return 'Date cannot be in the future.';
   if (!Object.hasOwn(slots, data.slot)) return 'Please select a valid time slot.';
