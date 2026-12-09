@@ -45,18 +45,25 @@ app.post('/api/auth/login', loginLimit, async (req, res) => {
   if (!user || !valid) return res.status(401).json({ error: 'Invalid email or password' });
   issueSession(res, user); res.json({ user: publicUser(user) });
 });
+function sessionClaims(req) {
+  try {
+    const claims = jwt.verify(req.cookies.session, process.env.JWT_SECRET, { issuer: 'sweety', audience: 'sweety-web', algorithms: ['HS256'] });
+    return claims && typeof claims === 'object' && z.uuid().safeParse(claims.sub).success && Number.isInteger(claims.sv) && claims.sv >= 0
+      && Number.isInteger(claims.iat) && Number.isInteger(claims.exp) && claims.exp > claims.iat && claims.exp - claims.iat <= 86400 ? claims : null;
+  } catch { return null; }
+}
+// Idempotent even for expired/missing cookies; only a current signed session can revoke tokens.
+app.post('/api/auth/logout', async (req, res) => {
+  const claims = sessionClaims(req);
+  if (claims) await pool.query('UPDATE users SET session_version=session_version+1 WHERE id=$1 AND session_version=$2', [claims.sub, claims.sv]);
+  res.clearCookie('session', { httpOnly: true, sameSite: 'strict', secure: cookieOptions.secure, path: '/api' }); res.status(204).end();
+});
 app.use('/api', async (req, res, next) => {
-  let claims;
-  try { claims = jwt.verify(req.cookies.session, process.env.JWT_SECRET, { issuer: 'sweety', audience: 'sweety-web', algorithms: ['HS256'] }); }
-  catch { return res.status(401).json({ error: 'Please sign in' }); }
-  if (!claims || typeof claims !== 'object' || !z.uuid().safeParse(claims.sub).success || !Number.isInteger(claims.sv) || claims.sv < 0) return res.status(401).json({ error: 'Please sign in' });
+  const claims = sessionClaims(req);
+  if (!claims) return res.status(401).json({ error: 'Please sign in' });
   const { rows: [user] } = await pool.query('SELECT id,name,email,role,session_version FROM users WHERE id=$1', [claims.sub]);
   if (!user || user.session_version !== claims.sv) return res.status(401).json({ error: 'Please sign in' });
   req.user = publicUser(user); next();
-});
-app.post('/api/auth/logout', async (req, res) => {
-  await pool.query('UPDATE users SET session_version=session_version+1 WHERE id=$1', [req.user.id]);
-  res.clearCookie('session', { httpOnly: true, sameSite: 'strict', secure: cookieOptions.secure, path: '/api' }); res.status(204).end();
 });
 app.get('/api/auth/me', (req, res) => res.json({ user: req.user }));
 const patientOnly = (req, res, next) => req.user.role === 'patient' ? next() : res.status(403).json({ error: 'Doctors can view assigned patient reports only.' });

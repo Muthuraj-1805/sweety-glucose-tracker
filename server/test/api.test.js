@@ -57,6 +57,10 @@ test('login, identity, unauthorized access, expired/tampered JWTs and logout', a
   const logout = await request('/auth/logout', { method: 'POST', cookie: alice.cookie });
   assert.equal(logout.status, 204); assert.match(logout.rawCookie, /Expires=Thu, 01 Jan 1970/);
   assert.equal((await request('/auth/me', { cookie: alice.cookie })).status, 401, 'Logout must revoke the copied JWT, not just clear its cookie');
+  for (const cookie of [undefined, 'session=invalid', `session=${expired}`, alice.cookie]) {
+    const cleared = await request('/auth/logout', { method: 'POST', cookie });
+    assert.equal(cleared.status, 204); assert.match(cleared.rawCookie, /Expires=Thu, 01 Jan 1970/);
+  }
   alice.cookie = (await request('/auth/login', { method: 'POST', body: { email: 'alice@example.com', password } })).cookie;
 });
 
@@ -67,6 +71,8 @@ test('malformed signed claims, missing session version, wrong algorithm and SQL 
   }
   const token = jwt.sign({ sub: alice.body.user.id, sv: 1 }, process.env.JWT_SECRET, { algorithm: 'HS384', issuer: 'sweety', audience: 'sweety-web' });
   assert.equal((await request('/auth/me', { cookie: `session=${token}` })).status, 401);
+  const noExpiry = jwt.sign({ sub: alice.body.user.id, sv: 1 }, process.env.JWT_SECRET, { issuer: 'sweety', audience: 'sweety-web' });
+  assert.equal((await request('/auth/me', { cookie: `session=${noExpiry}` })).status, 401);
   assert.equal((await request('/auth/login', { method: 'POST', body: { email: "' OR 1=1 --", password } })).status, 400);
   const note = "'); DROP TABLE users; -- <script>alert('xss')</script>";
   const created = await create({ date: '2025-08-20', notes: note });
