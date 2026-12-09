@@ -34,6 +34,7 @@ function Dashboard({ user, onLogout }) {
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!isDoctor) return;
@@ -70,7 +71,7 @@ function Dashboard({ user, onLogout }) {
     try {
       await api(`/readings/${deleting.id}`, { method: 'DELETE' }); setDeleting(null); setNotice('Reading deleted.');
       if (readings.length === 1 && page > 1) setPage(page - 1); else await load();
-    } catch (error) { setError(error.message); } finally { setBusy(false); }
+    } catch (error) { setDeleteError(error.message); } finally { setBusy(false); }
   }
   const hasPatient = !isDoctor || Boolean(patientId);
   const greetingName = (isDoctor ? user.name.replace(/\s*\(Demo\)$/, '') : user.name.split(' ')[0]).replace(/\.+$/, '');
@@ -99,17 +100,22 @@ function Dashboard({ user, onLogout }) {
         <div className="journal-filters"><label>From<input type="date" value={range.from} onChange={event => { setPage(1); setRange({ ...range, from: event.target.value }); }}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => { setPage(1); setRange({ ...range, to: event.target.value }); }}/></label>{(range.from || range.to) && <button className="text-button" onClick={() => { setRange({ from: '', to: '' }); setPage(1); }}>Clear filters</button>}</div>
         <p className="mobile-table-hint">Swipe the table to see all reading details and actions.</p>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Reading history, scroll horizontally for all columns"><table><thead><tr><th>Date</th><th>Glucose</th><th>Time slot</th><th>Notes</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{readings.map(reading => <tr key={reading.id}>
-          <td>{formatDate(reading.date)}</td><td><strong>{reading.value}</strong> <span className="muted">mg/dl</span></td><td><span className={`context-badge ${reading.slot}`}>{slots[reading.slot]}</span></td><td className="notes-cell">{reading.notes || '—'}</td><td className="row-actions"><button aria-label={`Edit reading ${reading.value}`} onClick={() => setModal(reading)}>Edit</button><button aria-label={`Delete reading ${reading.value}`} onClick={() => setDeleting(reading)}>Delete</button></td>
+          <td>{formatDate(reading.date)}</td><td><strong>{reading.value}</strong> <span className="muted">mg/dl</span></td><td><span className={`context-badge ${reading.slot}`}>{slots[reading.slot]}</span></td><td className="notes-cell">{reading.notes || '—'}</td><td className="row-actions"><button aria-label={`Edit reading ${reading.value}`} onClick={() => setModal(reading)}>Edit</button><button aria-label={`Delete reading ${reading.value}`} onClick={() => { setDeleteError(''); setDeleting(reading); }}>Delete</button></td>
         </tr>)}</tbody></table>{!readings.length && <div className="empty-table">{loading ? 'Loading readings…' : 'No readings here yet. Add your first one to begin.'}</div>}</div>
         <div className="pagination"><span>{total ? `${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total}` : '0 readings'}</span><div><button className="secondary" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><button className="secondary" disabled={page * 10 >= total || loading} onClick={() => setPage(page + 1)}>Next</button></div></div>
       </section>}
-      <footer><Brand/><span>Your readings. Your rhythm.</span><span>Recorded in mg/dl · Date boundaries use UTC</span></footer>
+      <footer><Brand/><span>Your readings. Your rhythm.</span><span>Recorded in mg/dl · India time (IST)</span></footer>
     </main></div>
     {modal && <ReadingForm reading={modal === 'new' ? null : modal} onClose={() => setModal(null)} onSave={() => { setModal(null); setNotice('Reading saved.'); if (page !== 1) setPage(1); else load(); }}/>}
-    {deleting && <DeleteDialog busy={busy} onClose={() => setDeleting(null)} onDelete={remove}/>}
+    {deleting && <DeleteDialog busy={busy} error={deleteError} onClose={() => setDeleting(null)} onDelete={remove}/>}
   </div>;
 }
-function DeleteDialog({ busy, onClose, onDelete }) {
-  const ref = useRef(null); useEffect(() => { ref.current.showModal(); }, []);
-  return <dialog ref={ref} aria-labelledby="delete-title" onCancel={onClose}><h2 id="delete-title">Delete this reading?</h2><p>This will permanently remove it from your journal and reports.</p><div className="form-actions"><button className="secondary" onClick={onClose} disabled={busy}>Keep reading</button><button className="danger" onClick={onDelete} disabled={busy}>{busy ? 'Deleting…' : 'Delete reading'}</button></div></dialog>;
+function DeleteDialog({ busy, error, onClose, onDelete }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    ref.current.showModal();
+    return () => { if (previous?.isConnected) previous.focus(); else document.querySelector('[aria-label="Add reading"]')?.focus(); };
+  }, []);
+  return <dialog ref={ref} aria-labelledby="delete-title" onCancel={onClose}><h2 id="delete-title">Delete this reading?</h2><p>This will permanently remove it from your journal and reports.</p>{error && <p className="error" role="alert">{error}</p>}<div className="form-actions"><button className="secondary" onClick={onClose} disabled={busy}>Keep reading</button><button className="danger" onClick={onDelete} disabled={busy}>{busy ? 'Deleting…' : 'Delete reading'}</button></div></dialog>;
 }

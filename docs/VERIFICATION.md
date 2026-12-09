@@ -1,4 +1,6 @@
-# Verified results · 9 December 2026
+# Historical implementation verification · 9 December 2026
+
+This records the earlier implementation run. The independent audit, current fixes, and current results are in [FINAL_AUDIT.md](../FINAL_AUDIT.md).
 
 All application commands and checks ran inside Docker on the supplied Windows machine. The core application remains available at http://localhost:5173 with its health endpoint at http://localhost:5000/api/health.
 
@@ -71,7 +73,7 @@ Captured by Chromium against the working production build using synthetic demo d
 
 ## Remaining limits and approval steps
 
-The `G:` network share rejects both Docker source bind mounts and file-watch notifications. Builds/startup work from this workspace; Compose Watch sync/deletion was verified using the local development copy documented in the README. Use a local checkout for hot reload on this machine.
+The original network-share environment rejected source file-watch notifications. A local checkout supported hot reload; reviewers should use a local Git checkout.
 
 "Today" uses UTC. Doctor provisioning/assignment is administrative and demonstrated through seeding. Logout clears the cookie but does not revoke already-issued JWTs before expiry. The supplied deployment is for local review; production security/operations improvements are documented in README Notes and interview preparation.
 

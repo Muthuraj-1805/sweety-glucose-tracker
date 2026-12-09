@@ -19,13 +19,19 @@ Start Docker Desktop if the last command cannot connect to the engine. Do not by
 Create `.env` on a fresh checkout. If PowerShell scripts are permitted, run ` .\scripts\init-env.ps1 `; it refuses to overwrite an existing file. If scripts are restricted, run these individual Docker commands without changing the execution policy:
 
 ```powershell
-docker create --name sweety-env --workdir /app node:24.11.1-bookworm-slim node /app/env.mjs
+docker create --name sweety-env --workdir /app node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f node /app/env.mjs
 docker cp scripts/env.mjs sweety-env:/app/env.mjs
 docker start --attach sweety-env | Set-Content -LiteralPath .env -Encoding ascii
 docker rm sweety-env
 ```
 
 This generates random local database, JWT, demo patient, and demo doctor credentials **inside Docker**. Run it only when `.env` does not yet exist. Alternatively, copy `.env.example` in your editor and fill its empty credentials with independent random values. For bash, the `docker start --attach sweety-env` output can be redirected with `> .env`. `.env` is ignored by Git and excluded from build contexts.
+
+On Linux/macOS, use the same `docker create` and `docker cp` lines, then replace the PowerShell output line with `docker start --attach sweety-env > .env` and run `docker rm sweety-env`. Keep the generated `.env` private and do not overwrite an existing deployment's credentials.
+
+The reviewed base images are pinned by digest: Node 24.23.0, PostgreSQL 17.12, and Redis 7.4.12. Changing Docker project names (`docker compose -p <name> ...`) isolates networks, containers, and volumes; use different host ports in each environment file when running two copies.
+
+Application images apply available Debian security updates at build time. Application processes run without Linux capabilities and with privilege escalation disabled. Whole-image scanners include OS packages and npm's bundled tools, which `npm audit` of this application's lockfiles does not cover; current findings and upstream limitations are recorded in `FINAL_AUDIT.md`. A clean application dependency audit is not a claim of zero image CVEs.
 
 | Environment variable | Meaning |
 | --- | --- |
@@ -85,9 +91,9 @@ docker compose exec frontend npm run lint
 
 Run `docker compose watch` in a second terminal for hot reloading. Images contain the source; Compose Watch streams edits without bind mounts. Vite applies HMR and backend edits restart the server and migrations. This supports Windows network-share workspaces that Docker cannot bind-mount. If a network filesystem does not emit change events, use a local checkout or rebuild after editing. The detached startup command alone does not monitor source edits.
 
-On the supplied Windows machine, `G:` rejects both Docker bind mounts and file-watch notifications. Hot reload was verified from a local development copy at `C:\Users\AEDI024\AppData\Local\SweetyDockerDev`. To work there, open that directory and edit its files while running `docker compose watch --no-up`. Copy final source changes back to the repository before committing, or use a normal local Git checkout for development. Do not maintain edits in both copies at once. Detached startup/rebuilds continue to work from `G:`. No execution policies or administrator restrictions were changed.
+Use a local Git checkout for development. Some network shares reject bind mounts and file-watch notifications; on those shares, rebuild after editing or clone the repository onto a local disk. No execution-policy or administrator-policy changes are needed.
 
-`node_modules` resides in named container volumes. On startup `npm ci` refreshes it from the image lockfile, avoiding stale dependencies after rebuilding. Package changes require regenerating the lockfile in a Docker container and rebuilding; never run host npm. For a workspace without bind-mount support, use `docker create`, `docker cp` to copy package files in, `docker start --attach` to run npm in that helper, and `docker cp` to copy the resulting lockfile back.
+`node_modules` resides in named container volumes. A lockfile checksum refreshes dependencies with container-only `npm ci` only when the volume differs from the image. Matching volumes start without npm downloads, including after a restart. Package changes require regenerating the lockfile in a Docker container and rebuilding; never run host npm. For a workspace without bind-mount support, use `docker create`, `docker cp` to copy package files in, `docker start --attach` to run npm in that helper, and `docker cp` to copy the resulting lockfile back.
 
 Migrations use an advisory lock and one transaction, with applied versions recorded in `schema_migrations`. The seed is transactional and advisory-locked. It adds up to 180 sample entries covering today and the preceding 44 days, including the previous month. Repeating it on the same day does not duplicate entries or replace existing passwords. It preserves existing readings in occupied slots. Repeating on later days adds new days and does not delete history.
 
@@ -106,7 +112,7 @@ Each patient has four slots per calendar date:
 
 Values must be whole numbers from 40 through 600 mg/dl. The form and API use the assessment's exact messages for missing values, out-of-range/decimal values, duplicate slots, full days, and future dates. Editing excludes the edited record from availability checks but enforces all other rules. API writes lock the patient's database row inside a transaction. Database integer/check/unique constraints independently guarantee valid values, permitted slots, and no more than four entries per day. A database trigger rejects future dates. Both date and slot are required; impossible dates are rejected. Optional notes are limited to 500 characters.
 
-Reading dates are date-only values. UTC defines "today" consistently on the client, API, seed, and reminder worker; the date itself is never shifted by browser timezone. All report ends are exclusive internally and displayed inclusively in the dashboard.
+Reading dates are date-only values. Asia/Kolkata (IST) defines "today" consistently on the client, API, database guard, seed, and reminder worker; the date itself is never shifted by browser timezone. All report ends are exclusive internally and displayed inclusively in the dashboard.
 
 | Report | Range for selected date 15 October 2026 |
 | --- | --- |
@@ -184,7 +190,7 @@ The explicit flag controls API cache use; the Compose profile controls creation 
 
 Reports are cached for five minutes. A report version is incremented in the **same PostgreSQL transaction** as every successful create/update/delete and seed. The cache key includes patient ID, version, report type, and selected date. Mutation immediately makes old cached results unreachable; stale keys expire. This remains safe when Redis is offline during a mutation. Redis errors fall back to PostgreSQL. Health remains green when the database is available. Reports are computed from a repeatable-read transaction so statistics and individual entries describe the same database snapshot.
 
-BullMQ logs a reminder for each patient with fewer than four readings today at 20:00 UTC. It sends no email or external messages and logs no glucose values or emails. `upsertJobScheduler` keeps the daily schedule idempotent. To enqueue an immediate verification job:
+BullMQ logs a reminder for each patient with fewer than four readings today at 20:00 Asia/Kolkata (IST). It sends no email or external messages and logs no glucose values or emails. `upsertJobScheduler` keeps the daily schedule idempotent. To enqueue an immediate verification job:
 
 ```powershell
 docker compose --profile bonus run --rm -e REMINDER_RUN_ONCE=true worker
@@ -234,15 +240,16 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 - A public GitHub URL must be added to the final submission after the owner approves publishing. No repository has been published or assessment email sent by this project setup.
 - Review the technical discussion in [docs/INTERVIEW.md](docs/INTERVIEW.md).
 - Read the actual [verification results](docs/VERIFICATION.md) and [submission checklist](docs/SUBMISSION.md).
+- Read the independent [final audit](FINAL_AUDIT.md) for current test results, security fixes, and submission readiness. The earlier implementation verification is retained as historical evidence.
 - Include the README, `.env.example`, migrations, seed script, tests, screenshots, and meaningful Git history. Exclude `.env` and test credentials specific to your local machine.
 
 ![Working Sweety dashboard with synthetic data](artifacts/screenshots/02-dashboard.png)
 
 ## Notes: assumptions and improvements
 
-- "Today" uses UTC consistently; per-patient timezones would be a useful addition for deployment across regions.
+- The assessment deployment uses the India calendar (Asia/Kolkata), including between midnight and 05:29 IST. Date-only readings are preserved unchanged; per-patient timezone preferences remain a future enhancement.
 - Input slots, integer limits, report definitions, and error messages follow the supplied original assessment. Notes are an optional usability addition.
-- Passwords require at least ten characters. JWTs expire after one day. Logout clears the cookie; individual token revocation before expiry is not implemented.
+- Passwords require at least ten characters. JWTs expire after one day. Logout clears the cookie and increments a database session version, immediately revoking all existing JWTs for that account. Login is required again on other devices.
 - Doctor provisioning/assignment is administrative and demonstrated through the seed. With more time, add an audited administrator interface and assignment revocation controls.
 - Production work would add HTTPS/static hosting, managed secrets, least-privilege migration/runtime database accounts, account recovery, audited access, backup/restore verification, broader accessibility coverage, and dependency updates through CI.
 - Redis and BullMQ remain optional and independently recoverable. This is an assessment/demo application, not a clinical decision system.

@@ -4,7 +4,7 @@ $environmentFile = Join-Path $projectRoot '.env'
 if (Test-Path -LiteralPath $environmentFile) { throw '.env already exists; refusing to overwrite local credentials.' }
 $helperName = 'sweety-env-' + [Guid]::NewGuid().ToString('N')
 try {
-    docker create --name $helperName --workdir /app node:24.11.1-bookworm-slim node /app/env.mjs | Out-Null
+    docker create --name $helperName --workdir /app node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f node /app/env.mjs | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot create Docker environment helper.' }
     docker cp (Join-Path $PSScriptRoot 'env.mjs') "${helperName}:/app/env.mjs"
     if ($LASTEXITCODE -ne 0) { throw 'Cannot copy environment generator.' }

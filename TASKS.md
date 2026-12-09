@@ -1,5 +1,17 @@
 # Sweety implementation tracker
 
+## Independent senior audit (requested after initial completion)
+
+- [x] Independently inspect requirements and source; identify India-midnight validation and JWT logout-replay bugs.
+- [x] Add a versioned migration, India calendar, logout revocation, defensive input validation, cache timeout, and offline-friendly dependency startup.
+- [ ] Run expanded backend/frontend/browser tests, including WCAG and mobile overflow checks.
+- [ ] Exercise real Redis/BullMQ in an isolated Compose project.
+- [ ] Verify an actual fresh local clone with new named volumes and a no-cache application build.
+- [ ] Independently review/regenerate all six real screenshots.
+- [ ] Remove machine-specific paths, verify secrets/history, complete FINAL_AUDIT.md and commit fixes.
+
+## Initial implementation history
+
 Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first instructions. Target: 10 December 2026; official deadline: 11 December 2026.
 
 - [x] Verify Docker CLI, Compose, and running Linux engine.
@@ -25,7 +37,7 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 
 ## Environment findings
 
-- Workspace is a Windows network share exposed as G:. Docker cannot bind-mount it; Compose Watch syncs source without bind mounts.
+- The initial workspace was a network share. Docker could not bind-mount it; use a local checkout for development.
 - Local PowerShell policy blocks `.ps1` execution. Do not change or bypass it; use documented manual Docker commands.
-- G: also rejects file-watch notifications. Verified Compose Watch sync and deletion from a local development copy at `C:\Users\AEDI024\AppData\Local\SweetyDockerDev`; use a local checkout for hot reload.
+- The initial network share also rejected file-watch notifications. Compose Watch sync and deletion worked from a local development copy.
 - No host runtimes, application dependencies, databases, or Redis installed.

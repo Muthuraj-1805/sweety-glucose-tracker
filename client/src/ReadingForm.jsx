@@ -8,7 +8,11 @@ export default function ReadingForm({ reading, onClose, onSave }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(true);
-  useEffect(() => { dialog.current.showModal(); }, []);
+  useEffect(() => {
+    const previous = document.activeElement;
+    dialog.current.showModal();
+    return () => { if (previous?.isConnected) previous.focus(); };
+  }, []);
   useEffect(() => {
     const controller = new AbortController(); setChecking(true); setExisting([]);
     if (!date || date > today()) { setChecking(false); return () => controller.abort(); }
@@ -27,7 +31,7 @@ export default function ReadingForm({ reading, onClose, onSave }) {
     } catch (error) { setError(error.message); } finally { setBusy(false); }
   }
   return <dialog ref={dialog} onCancel={onClose} aria-labelledby="reading-title"><div className="modal-top"><p className="eyebrow">YOUR JOURNAL</p><button className="icon-button" aria-label="Close form" onClick={onClose}>×</button></div><h2 id="reading-title">{reading ? 'Edit reading' : 'Add a reading'}</h2><form onSubmit={submit} noValidate>
-    <label>Glucose (mg/dl)<input name="value" type="text" inputMode="numeric" required defaultValue={reading?.value} autoFocus placeholder="Whole number, 40–600" aria-describedby={error ? 'reading-error' : undefined}/></label>
+    <label>Glucose (mg/dl)<input name="value" type="text" inputMode="numeric" required defaultValue={reading?.value} autoFocus placeholder="Whole number, 40–600" aria-invalid={Boolean(error)} aria-describedby={error ? 'reading-error' : undefined}/></label>
     <label>Date<input name="date" type="date" required max={today()} value={date} onChange={event => { setDate(event.target.value); setError(''); }}/></label>
     <label>Time slot<select name="slot" defaultValue={reading?.slot ?? 'morning'}>{Object.entries(slots).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <p className="slot-help">{checking ? 'Checking available slots…' : `${existing.filter(item => item.id !== reading?.id).length} of 4 slots already recorded for this date.`}</p>

@@ -1,11 +1,15 @@
+
 name: sweety
+
 services:
   postgres:
-    image: postgres:17.6-bookworm
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-sweety}
       POSTGRES_USER: ${POSTGRES_USER:-sweety}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -14,8 +18,11 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+
   backend:
     build: ./server
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     init: true
     environment: &backend-env
       NODE_ENV: development
@@ -58,8 +65,11 @@ services:
       retries: 20
       start_period: 15s
     restart: unless-stopped
+
   frontend:
     build: ./client
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     init: true
     environment:
       API_PROXY_TARGET: http://backend:5000
@@ -77,9 +87,11 @@ services:
         - action: sync+restart
           path: ./client/vite.config.js
           target: /app/vite.config.js
+          initial_sync: true
         - action: sync
           path: ./client/index.html
           target: /app/index.html
+          initial_sync: true
         - action: rebuild
           path: ./client/package-lock.json
     depends_on:
@@ -90,8 +102,9 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+
   redis:
-    image: redis:7.4.6-bookworm
+    image: redis:7.4-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
     profiles: [bonus]
     command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb, --maxmemory-policy, noeviction]
     volumes:
@@ -102,8 +115,11 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+
   worker:
     build: ./server
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     profiles: [bonus]
     init: true
     command: [npm, run, worker]
@@ -114,8 +130,9 @@ services:
       redis: { condition: service_healthy }
       backend: { condition: service_healthy }
     restart: unless-stopped
+
   postgres-test:
-    image: postgres:17.6-bookworm
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     profiles: [test]
     networks: [test]
     environment:
@@ -129,6 +146,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
   test:
     build:
       context: .
@@ -152,9 +170,11 @@ services:
     depends_on:
       postgres-test: { condition: service_healthy }
     networks: [test]
+
 networks:
   default: {}
   test: {}
+
 volumes:
   postgres_data:
   postgres_test_data:

@@ -1,7 +1,6 @@
 import bcrypt from 'bcrypt';
 import { pool } from './db.js';
 import { migrate } from './migrate.js';
-import { today } from './dates.js';
 try {
   if (!process.env.DEMO_PASSWORD || process.env.DEMO_PASSWORD.length < 10 || Buffer.byteLength(process.env.DEMO_PASSWORD) > 72) throw new Error('Set DEMO_PASSWORD to 10–72 bytes before seeding');
   await migrate();
@@ -9,13 +8,14 @@ try {
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(71848202)');
+    const { rows: [calendar] } = await client.query("SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS today");
     const email = (process.env.DEMO_EMAIL ?? 'demo@sweety.example').toLowerCase();
     const hash = await bcrypt.hash(process.env.DEMO_PASSWORD, 12);
     const { rows: [user] } = await client.query('INSERT INTO users(name,email,password_hash) VALUES($1,$2,$3) ON CONFLICT(email) DO UPDATE SET email=excluded.email RETURNING id,role', ['Demo User', email, hash]);
     if (user.role !== 'patient') throw new Error('DEMO_EMAIL belongs to a doctor; choose a patient demo email.');
     for (let day = 0; day < 45; day++) {
       for (let index = 0; index < 4; index++) {
-        const measured = new Date(`${today()}T00:00:00Z`); measured.setUTCDate(measured.getUTCDate() - day);
+        const measured = new Date(`${calendar.today}T00:00:00Z`); measured.setUTCDate(measured.getUTCDate() - day);
         const date = measured.toISOString().slice(0,10);
         await client.query('INSERT INTO readings(user_id,value,reading_date,slot,notes,demo_key) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', [user.id, 86 + ((day * 13 + index * 17) % 73), date, ['morning','after_breakfast','after_lunch','after_dinner'][index], 'Synthetic demo reading', `${user.id}:${date}:${index}`]);
       }

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 
 test('browser registration, validation, CRUD, reports, logout and user isolation', async ({ page, browser }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -11,16 +12,29 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
   await page.getByLabel('Password', { exact: true }).fill('browser-test-password');
   await page.getByRole('button', { name: /Create account/ }).click();
   await expect(page.getByRole('heading', { name: 'Hello, Browser.' })).toBeVisible();
+  await expect(page.getByText('No readings for this period.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toBeFocused();
+  let releaseAvailability;
+  const availability = new Promise(resolve => { releaseAvailability = resolve; });
+  await page.route('**/api/readings?from=**', async route => { await availability; await route.continue(); });
+  await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save reading' })).toBeDisabled();
+  await expect(page.getByText('Checking available slots…')).toBeVisible();
+  releaseAvailability();
+  await expect(page.getByRole('button', { name: 'Save reading' })).toBeEnabled();
+  await page.unroute('**/api/readings?from=**');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('alert')).toHaveText('Please enter a glucose value.');
   await page.getByLabel('Glucose (mg/dl)').fill('123.5');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('alert')).toHaveText('Value must be between 40 and 600 mg/dl.');
   await page.getByLabel('Glucose (mg/dl)').fill('123');
-  await page.getByLabel('Notes (optional)').fill('Browser integration reading');
+  await page.getByLabel('Notes (optional)').fill('Browser integration reading <script>window.__xss=true</script>');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.locator('tbody')).toContainText('Browser integration reading');
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   for (const period of ['Daily', 'Month to date']) {
     await page.getByRole('button', { name: period, exact: true }).click();
     await expect(page.getByRole('button', { name: period, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -43,9 +57,16 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
   await otherPage.getByRole('button', { name: /Create account/ }).click();
   await expect(otherPage.getByRole('heading', { name: 'Hello, Other.' })).toBeVisible();
   await expect(otherPage.getByText('No readings here yet. Add your first one to begin.')).toBeVisible();
-  await expect(otherPage.getByText('Browser integration reading', { exact: true })).toHaveCount(0);
+  await expect(otherPage.getByText('Browser integration reading', { exact: false })).toHaveCount(0);
   await other.close();
   await page.getByRole('button', { name: 'Delete reading 135', exact: true }).click();
+  await page.route('**/api/readings/*', async route => {
+    if (route.request().method() === 'DELETE') await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary delete failure' }) });
+    else await route.continue();
+  });
+  await page.getByRole('button', { name: 'Delete reading', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Temporary delete failure');
+  await page.unroute('**/api/readings/*');
   await page.getByRole('button', { name: 'Delete reading', exact: true }).click();
   await expect(page.getByText('No readings here yet. Add your first one to begin.')).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -87,6 +108,9 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toBeVisible();
   await expect(page.locator('.recharts-line').first()).toBeVisible();
+  const mobileLayout = await page.evaluate(() => ({ width: innerWidth, document: document.documentElement.scrollWidth,
+    overflow: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, right: el.getBoundingClientRect().right })).slice(0, 20) }));
+  expect(mobileLayout.document, JSON.stringify(mobileLayout)).toBeLessThanOrEqual(mobileLayout.width);
   await page.screenshot({ path: '../artifacts/screenshots/05-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.setViewportSize({ width: 1440, height: 1050 });
@@ -99,4 +123,35 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Reading journal' })).toHaveCount(0);
   await page.screenshot({ path: '../artifacts/screenshots/06-doctor.png', fullPage: true });
+});
+
+test('WCAG A/AA automated checks cover login, dashboard and reading dialog', async ({ page }) => {
+  await page.goto('/');
+  const scan = async () => {
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(results.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) }))).toEqual([]);
+  };
+  await scan();
+  await page.getByLabel('Email address').fill(process.env.DEMO_EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(process.env.DEMO_PASSWORD);
+  await page.getByRole('button', { name: /Sign in/ }).click();
+  await expect(page.locator('.recharts-line').first()).toBeVisible();
+  await scan();
+  await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save reading' })).toBeEnabled();
+  await scan();
+});
+
+test('India date default is correct after local midnight and does not depend on browser timezone', async ({ page }) => {
+  await page.clock.install({ time: new Date('2025-08-15T18:35:00Z') });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByLabel('Your name').fill('India Calendar');
+  await page.getByLabel('Email address').fill(`india-${Date.now()}@example.com`);
+  await page.getByLabel('Password', { exact: true }).fill('india-calendar-password');
+  await page.getByRole('button', { name: /Create account/ }).click();
+  await expect(page.getByRole('heading', { name: 'Hello, India.' })).toBeVisible();
+  await expect(page.getByLabel('Report date')).toHaveValue('2025-08-16');
+  await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+  await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2025-08-16');
 });

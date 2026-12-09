@@ -22,7 +22,7 @@ bcrypt hashes passwords with cost 12. The JWT contains the user ID, is signed wi
 
 Doctors cannot use reading-management endpoints. Before accessing a report, the API checks the `doctor_patients` table for the requested patient. This check happens even on cache hits, so revoked assignments cannot retain cached access. Public role/assignment mutation is deliberately absent. Cross-origin writes are rejected, and authentication attempts are rate limited.
 
-Logout clears the cookie; JWT replay before expiry is a documented limitation. A production extension could use refresh-token rotation or a revocation/session table.
+Logout increments the account session version and clears the cookie. Every authenticated request compares its JWT version with PostgreSQL, preventing replay of old JWTs after logout. This intentionally signs the account out on all devices.
 
 ## How does optional caching stay correct?
 
@@ -30,7 +30,7 @@ Every successful reading mutation increments the patient's `report_version` in t
 
 ## What does the worker do?
 
-A BullMQ scheduler produces a daily job at 20:00 UTC. The worker counts today's readings for each patient, including zero readings through a left join, and logs reminders for counts below four. It excludes doctor accounts. It does not send external messages or log medical values. Scheduling uses an idempotent scheduler ID; shutdown waits for worker and database connections to close.
+A BullMQ scheduler produces a daily job at 20:00 Asia/Kolkata (IST). The worker counts today's readings for each patient, including zero readings through a left join, and logs reminders for counts below four. It excludes doctor accounts. It does not send external messages or log medical values. Scheduling uses an idempotent scheduler ID; shutdown waits for worker and database connections to close.
 
 ## Why Docker and a separate test network?
 
@@ -40,4 +40,4 @@ The test runner and `postgres-test` share their own network and volume. The runn
 
 ## Tradeoffs and next steps
 
-UTC today is explicit and consistent; patient-local dates need a timezone model. The local stack is designed for reviewer setup, while production needs HTTPS, static hosting, controlled doctor administration, secret management, least-privilege database accounts, account recovery, audit trails, backups, and CI. The application records and summarizes readings; it does not diagnose or recommend treatment.
+India today is used consistently across client, server, database guard, seeding, and reminders. Per-patient timezone preferences would need a separate timezone model. The local stack is designed for reviewer setup, while production needs HTTPS, static hosting, controlled doctor administration, secret management, least-privilege database accounts, account recovery, audit trails, backups, and CI. The application records and summarizes readings; it does not diagnose or recommend treatment.
