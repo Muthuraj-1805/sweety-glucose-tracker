@@ -126,6 +126,8 @@ Authentication uses bcrypt cost 12 and a one-day JWT in an HttpOnly/SameSite=Str
 
 The demo doctor assignment is created by the seed. There is no public role-change or assignment endpoint. In a real deployment an administrator would provision doctors and assignments through a controlled administrative workflow. The local development stack uses HTTP; production cookie security is enabled by `NODE_ENV=production` and requires HTTPS.
 
+Migration 003 adds server-side session revocation. Users with cookies issued before this migration must sign in again; stored readings and password hashes are preserved.
+
 ## API reference
 
 | Method and route | Payload or query |
@@ -133,7 +135,7 @@ The demo doctor assignment is created by the seed. There is no public role-chang
 | `GET /api/health` | PostgreSQL readiness; optional cache status |
 | `POST /api/auth/register` | `{name,email,password}`; password 10–72 bytes |
 | `POST /api/auth/login` | `{email,password}` |
-| `POST /api/auth/logout` | Clear browser session cookie |
+| `POST /api/auth/logout` | Clear cookie and revoke all existing account sessions; idempotent |
 | `GET /api/auth/me` | Signed-in identity and role |
 | `GET /api/readings` | `page`, `limit` (1–100), optional inclusive `from`/`to` dates |
 | `POST /api/readings` | `{date:"2026-10-15",slot:"after_lunch",value:125,notes?:"..."}` |

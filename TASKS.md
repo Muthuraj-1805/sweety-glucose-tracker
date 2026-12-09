@@ -4,11 +4,11 @@
 
 - [x] Independently inspect requirements and source; identify India-midnight validation and JWT logout-replay bugs.
 - [x] Add a versioned migration, India calendar, logout revocation, defensive input validation, cache timeout, and offline-friendly dependency startup.
-- [ ] Run expanded backend/frontend/browser tests, including WCAG and mobile overflow checks.
-- [ ] Exercise real Redis/BullMQ in an isolated Compose project.
-- [ ] Verify an actual fresh local clone with new named volumes and a no-cache application build.
-- [ ] Independently review/regenerate all six real screenshots.
-- [ ] Remove machine-specific paths, verify secrets/history, complete FINAL_AUDIT.md and commit fixes.
+- [x] Run expanded backend/frontend/browser tests, including WCAG and mobile overflow checks.
+- [x] Exercise real Redis/BullMQ in an isolated Compose project.
+- [x] Verify an actual fresh local clone with new named volumes and a no-cache application build.
+- [x] Independently review/regenerate all six real screenshots.
+- [x] Remove machine-specific paths, verify secrets/history, complete FINAL_AUDIT.md and commit fixes.
 
 ## Initial implementation history
 
