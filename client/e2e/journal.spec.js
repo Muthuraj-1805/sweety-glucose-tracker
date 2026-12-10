@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+﻿import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -21,7 +21,7 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
   await page.route('**/api/readings?from=**', async route => { await availability; await route.continue(); });
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save reading' })).toBeDisabled();
-  await expect(page.getByText('Checking available slots…')).toBeVisible();
+  await expect(page.getByText('Checking available slotsâ€¦')).toBeVisible();
   releaseAvailability();
   await expect(page.getByRole('button', { name: 'Save reading' })).toBeEnabled();
   await page.unroute('**/api/readings?from=**');
@@ -69,7 +69,9 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
   await page.unroute('**/api/readings/*');
   await page.getByRole('button', { name: 'Delete reading', exact: true }).click();
   await expect(page.getByText('No readings here yet. Add your first one to begin.')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  if (await page.getByRole('button', { name: 'Open navigation' }).isVisible()) await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Good to see you.' })).toBeVisible();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('browser-test-password');
@@ -80,6 +82,7 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
 
 test('seeded journal, monthly Recharts chart, pagination, mobile and doctor reports; capture real screenshots', async ({ page }) => {
   await mkdir('../artifacts/screenshots', { recursive: true });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Good to see you.' })).toBeVisible();
@@ -92,9 +95,9 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await expect(page.locator('.recharts-line').first()).toBeVisible();
   await page.screenshot({ path: '../artifacts/screenshots/02-dashboard.png', fullPage: true });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('.pagination')).toContainText('11–20 of 180');
+  await expect(page.locator('.pagination')).toContainText('11â€“20 of 180');
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
-  await expect(page.locator('.pagination')).toContainText('1–10 of 180');
+  await expect(page.locator('.pagination')).toContainText('1â€“10 of 180');
   await page.getByRole('button', { name: 'Previous month', exact: true }).click();
   await expect.poll(async () => Number.parseInt(await page.locator('.stat').last().locator('p').textContent(), 10)).toBeGreaterThan(0);
   await expect(page.locator('.period-caption')).toContainText('Previous month');
@@ -112,12 +115,14 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
     overflow: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, right: el.getBoundingClientRect().right })).slice(0, 20) }));
   expect(mobileLayout.document, JSON.stringify(mobileLayout)).toBeLessThanOrEqual(mobileLayout.width);
   await page.screenshot({ path: '../artifacts/screenshots/05-mobile.png', fullPage: true });
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  if (await page.getByRole('button', { name: 'Open navigation' }).isVisible()) await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, sign out', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByLabel('Email address').fill(process.env.DEMO_DOCTOR_EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(process.env.DEMO_DOCTOR_PASSWORD);
   await page.getByRole('button', { name: /Sign in/ }).click();
-  await expect(page.getByText('Doctor · reports only')).toBeVisible();
+  await expect(page.getByText('Doctor Â· reports only')).toBeVisible();
   await expect(page.getByLabel('Assigned patient')).toHaveValue(/.+/);
   await expect(page.locator('.stat').last()).toContainText('4');
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toHaveCount(0);

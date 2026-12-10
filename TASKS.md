@@ -41,3 +41,11 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - Local PowerShell policy blocks `.ps1` execution. Do not change or bypass it; use documented manual Docker commands.
 - The initial network share also rejected file-watch notifications. Compose Watch sync and deletion worked from a local development copy.
 - No host runtimes, application dependencies, databases, or Redis installed.
+
+## Sweety 2.0 redesign
+
+- [x] Add guarded sign-out confirmation for patient and doctor accounts.
+- [x] Build new dashboard, auth, report, slot and journal presentation without backend changes.
+- [x] Add persistent themes, lazy 3D geometry, static fallback and reduced-motion support.
+- [ ] Add confirmation/theme/browser regressions and rerun the full Docker suite.
+- [ ] Inspect desktop/mobile renders, capture real screenshots, verify persistence and commit.

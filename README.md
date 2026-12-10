@@ -255,3 +255,13 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 - Doctor provisioning/assignment is administrative and demonstrated through the seed. With more time, add an audited administrator interface and assignment revocation controls.
 - Production work would add HTTPS/static hosting, managed secrets, least-privilege migration/runtime database accounts, account recovery, audited access, backup/restore verification, broader accessibility coverage, and dependency updates through CI.
 - Redis and BullMQ remain optional and independently recoverable. This is an assessment/demo application, not a clinical decision system.
+
+## Sweety 2.0 interface
+
+The redesigned frontend keeps the existing API, validation and report definitions. It adds a sculpted healthcare illustration, animated report statistics, selected-day slot actions, a collapsible desktop rail, an accessible mobile drawer, and light/dark themes. The theme follows the system initially and stores an explicit choice locally; it stores no authentication token or reading data.
+
+Sign out always opens a confirmation for both roles. Cancel/Escape preserves the session; only **Yes, sign out** calls the logout endpoint. While that request runs, repeat submissions and dismissal are blocked. Errors remain in the dialog and allow retry. Native dialogs provide modal semantics, with focus trapping, restoration, backdrop blur and opening/closing transitions.
+
+The meter and blood drop use custom Three.js geometry through React Three Fiber; no external models, HDR files or remote fonts are fetched. The scene is lazy loaded only when visible and WebGL2 is available. Rendering is capped at 30 invalidations per second, uses device pixel ratio up to 1.5, and stops animation while hidden/off-screen or with reduced motion. A static SVG fallback preserves the layout without WebGL. The illustration never displays a fabricated glucose value.
+
+Reduced-motion behavior follows [Motion's accessibility guidance](https://motion.dev/docs/react-accessibility); the scene uses [React Three Fiber demand rendering](https://r3f.docs.pmnd.rs/advanced/scaling-performance). Charts use theme tokens; report calculations and date ranges remain server-owned. The selected day's progress/slots use the daily API even when another report period is selected.
