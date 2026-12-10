@@ -14,12 +14,13 @@ export default function HealthcareVisual({ large = false }) {
   const ref = useRef(null);
   const [supported, setSupported] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [active, setActive] = useState(!document.hidden);
   const reduced = useReducedMotion();
   useEffect(() => {
     let context;
     try { const canvas = document.createElement('canvas'); context = canvas.getContext('webgl2'); setSupported(Boolean(context)); context?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { setSupported(false); }
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => { setVisible(entry.isIntersecting); if (entry.isIntersecting) setSeen(true); });
     observer.observe(ref.current);
     const change = () => setActive(!document.hidden);
     document.addEventListener('visibilitychange', change);
@@ -27,7 +28,7 @@ export default function HealthcareVisual({ large = false }) {
   }, []);
   return <div ref={ref} className={`healthcare-visual ${large ? 'large' : ''}`} role="img" aria-label="Sculpted Sweety glucose meter and floating blood drop illustration">
     <div className="visual-orbit orbit-one"/><div className="visual-orbit orbit-two"/><div className="visual-floor"/>
-    <VisualBoundary>{supported && visible ? <Suspense fallback={<StaticMeter/>}><MeterScene animate={Boolean(!reduced && active && visible)}/></Suspense> : <StaticMeter/>}</VisualBoundary>
+    <VisualBoundary>{supported && seen ? <Suspense fallback={<StaticMeter/>}><MeterScene animate={Boolean(!reduced && active && visible)}/></Suspense> : <StaticMeter/>}</VisualBoundary>
     <div className="visual-spark spark-one">✦</div><div className="visual-spark spark-two">+</div>
     <span className="visual-label">A little care. Every day.</span>
   </div>;

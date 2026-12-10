@@ -1,4 +1,5 @@
-﻿import { test, expect } from '@playwright/test';
+﻿import { capture } from './capture.js';
+import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -88,14 +89,14 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Good to see you.' })).toBeVisible();
-  await page.screenshot({ path: '../artifacts/screenshots/01-login.png', fullPage: true });
+  await capture(page, { path: '../artifacts/screenshots/01-login.png', fullPage: true });
   await page.getByLabel('Email address').fill(process.env.DEMO_EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(process.env.DEMO_PASSWORD);
   await page.getByRole('button', { name: /Sign in/ }).click();
   await expect(page.getByRole('heading', { name: 'Hello, Demo.' })).toBeVisible();
   await expect(page.locator('.stat').last()).toContainText('4');
   await expect(page.locator('.recharts-line').first()).toBeVisible();
-  await page.screenshot({ path: '../artifacts/screenshots/02-dashboard.png', fullPage: true });
+  await capture(page, { path: '../artifacts/screenshots/02-dashboard.png', fullPage: true });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('.pagination')).toContainText('11–20 of 180');
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
@@ -103,12 +104,12 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.getByRole('button', { name: 'Previous month', exact: true }).click();
   await expect.poll(async () => Number.parseInt(await page.locator('.stat').last().locator('p').textContent(), 10)).toBeGreaterThan(0);
   await expect(page.locator('.period-caption')).toContainText('Previous month');
-  await page.screenshot({ path: '../artifacts/screenshots/03-previous-month.png', fullPage: true });
+  await capture(page, { path: '../artifacts/screenshots/03-previous-month.png', fullPage: true });
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();
   await page.getByLabel('Glucose (mg/dl)').fill('123');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('alert')).toHaveText('You can add only 4 readings per day.');
-  await page.screenshot({ path: '../artifacts/screenshots/04-validation.png' });
+  await capture(page, { path: '../artifacts/screenshots/04-validation.png' });
   await page.getByRole('button', { name: 'Close form' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toBeVisible();
@@ -116,7 +117,7 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   const mobileLayout = await page.evaluate(() => ({ width: innerWidth, document: document.documentElement.scrollWidth,
     overflow: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, right: el.getBoundingClientRect().right })).slice(0, 20) }));
   expect(mobileLayout.document, JSON.stringify(mobileLayout)).toBeLessThanOrEqual(mobileLayout.width);
-  await page.screenshot({ path: '../artifacts/screenshots/05-mobile.png', fullPage: true });
+  await capture(page, { path: '../artifacts/screenshots/05-mobile.png', fullPage: true });
   if (await page.getByRole('button', { name: 'Open navigation' }).isVisible()) await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('button', { name: 'Yes, sign out', exact: true }).click();
@@ -129,12 +130,14 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await expect(page.locator('.stat').last()).toContainText('4');
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Reading journal' })).toHaveCount(0);
-  await page.screenshot({ path: '../artifacts/screenshots/06-doctor.png', fullPage: true });
+  await capture(page, { path: '../artifacts/screenshots/06-doctor.png', fullPage: true });
 });
 
 test('WCAG A/AA automated checks cover login, dashboard and reading dialog', async ({ page }) => {
   await page.goto('/');
   const scan = async () => {
+    // Measure the settled UI rather than a translucent entry-animation frame.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))));
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(results.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) }))).toEqual([]);
   };

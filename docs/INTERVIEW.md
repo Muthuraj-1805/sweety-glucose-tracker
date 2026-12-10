@@ -41,3 +41,13 @@ The test runner and `postgres-test` share their own network and volume. The runn
 ## Tradeoffs and next steps
 
 India today is used consistently across client, server, database guard, seeding, and reminders. Per-patient timezone preferences would need a separate timezone model. The local stack is designed for reviewer setup, while production needs HTTPS, static hosting, controlled doctor administration, secret management, least-privilege database accounts, account recovery, audit trails, backups, and CI. The application records and summarizes readings; it does not diagnose or recommend treatment.
+
+## Explaining the Sweety 2.0 frontend
+
+The redesign changes presentation while keeping the server as the authority for identity, ownership, validation and report calculations. Daily progress and slot actions fetch the selected day's daily report even when the summary is switched to month-to-date or the previous month. Empty glucose values remain absent rather than becoming demonstration numbers.
+
+The sign-out confirmation is a UI gate around the existing revoking logout endpoint. Native dialogs supply top-layer semantics; the shared wrapper adds keyboard containment, focus restoration, entry/exit transitions and protection while a request is pending. A ref prevents a second request synchronously, before React finishes rendering the disabled state. Cancellation makes no API call, and closing dialogs become inert to prevent a late confirmation click.
+
+Three.js draws custom geometry through React Three Fiber. Its code loads on first visibility, and unsupported WebGL uses an SVG fallback. The canvas remains mounted after its first appearance so scrolling and theme changes do not repeatedly recreate the context. Demand rendering, bounded pixel ratio, a 30-Hz animation interval and visibility/reduced-motion checks control rendering work. Motion handles UI transitions; CSS provides card perspective and shared theme tokens.
+
+The theme uses local storage only for a light/dark preference. Authentication remains in an HttpOnly cookie. Statistical counters expose the final value to assistive technology while animating a separate visual value. Browser tests cover the fallback during workflows and render actual geometry in a dedicated software-WebGL test. Automated accessibility checks wait for finite entry animations to finish before measuring final text contrast.

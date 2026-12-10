@@ -1,3 +1,4 @@
+﻿import { capture } from './capture.js';
 import { test, expect, chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
@@ -10,6 +11,7 @@ async function login(page, doctor = false, alreadyOpen = false) {
   await expect(page.locator('.stat').last()).toContainText('4');
 }
 async function axe(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))));
   const result = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
   expect(result.violations.map(v => ({ id:v.id, nodes:v.nodes.map(n => ({ target:n.target, failure:n.failureSummary })) }))).toEqual([]);
 }
@@ -58,12 +60,12 @@ test('dark theme persists; chart, forms and confirmation meet automated contrast
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.locator('.recharts-line').first()).toBeVisible();
   await axe(page);
-  await page.screenshot({ path:'../artifacts/screenshots/07-dark-dashboard.png', fullPage:true });
+  await capture(page, { path:'../artifacts/screenshots/07-dark-dashboard.png' });
   await page.getByRole('button', { name:'Add reading', exact:true }).click();
   await expect(page.getByRole('button', { name:'Save reading' })).toBeEnabled(); await axe(page);
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name:'Sign out', exact:true }).click(); await axe(page);
-  await page.screenshot({ path:'../artifacts/screenshots/08-signout-confirmation.png' });
+  await capture(page, { path:'../artifacts/screenshots/08-signout-confirmation.png' });
   await page.getByRole('button', { name:'Stay logged in' }).click();
   await page.reload(); await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.getByRole('button', { name:'Switch to light theme' }).click();
@@ -82,7 +84,7 @@ test('mobile navigation and doctor read-only view support both themes without ov
   await expect(page.locator('.slot-action')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await axe(page);
-  await page.screenshot({ path:'../artifacts/screenshots/09-mobile-doctor-dark.png', fullPage:true });
+  await capture(page, { path:'../artifacts/screenshots/09-mobile-doctor-dark.png', fullPage:true });
 });
 test('WebGL-disabled reduced-motion fallback remains usable and system theme is respected', async ({ page }) => {
   const sceneRequests = []; page.on('request', request => { if (request.url().includes('scene-vendor') || request.url().includes('MeterScene-')) sceneRequests.push(request.url()); });
@@ -119,14 +121,14 @@ test('lazy WebGL geometry renders and selected-day slot actions keep correct dat
   await page.goto('/');
   await expect(page.getByTestId('meter-canvas').locator('canvas')).toBeVisible({ timeout:30000 });
   await expect.poll(() => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length), { timeout:30000 }).toBeGreaterThan(5000);
-  await page.screenshot({ path:'../artifacts/screenshots/01-login.png', fullPage:true });
+  await capture(page, { path:'../artifacts/screenshots/01-login.png', fullPage:true });
   await login(page, false, true);
   const rendered = () => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length);
   await expect.poll(rendered, { timeout:30000 }).toBeGreaterThan(5000);
-  await page.screenshot({ path:'../artifacts/screenshots/02-dashboard.png', fullPage:true });
+  await capture(page, { path:'../artifacts/screenshots/02-dashboard.png', fullPage:true });
   await page.getByRole('button', { name:'Switch to dark theme' }).click();
   await expect.poll(rendered).toBeGreaterThan(5000);
-  await page.screenshot({ path:'../artifacts/screenshots/07-dark-dashboard.png', fullPage:true });
+  await capture(page, { path:'../artifacts/screenshots/07-dark-dashboard.png' });
   await page.getByRole('button', { name:'Switch to light theme' }).click();
   const date = new Date(); date.setUTCDate(date.getUTCDate() - 80); const selected = date.toISOString().slice(0,10);
   await page.getByLabel('Report date').fill(selected);

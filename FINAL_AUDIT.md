@@ -1,5 +1,7 @@
 # Independent final audit
 
+This records the 9 December audit. The frontend and screenshots were subsequently redesigned on 10 December; current interface verification is in [UI_REDESIGN.md](docs/UI_REDESIGN.md). The dated results below remain historical evidence.
+
 Audit date: 9 December 2026 (India). Scope: the supplied original Kenpath assessment, Docker-first instructions, existing implementation, source, real containers, database, browser, screenshots, and Git history. This report supersedes the historical initial verification. The project was repaired in place.
 
 ## Requirement verification

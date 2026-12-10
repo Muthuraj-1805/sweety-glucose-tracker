@@ -258,6 +258,8 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 
 ## Sweety 2.0 interface
 
+Current screenshots, implementation notes and verification results are recorded in [docs/UI_REDESIGN.md](docs/UI_REDESIGN.md).
+
 The redesigned frontend keeps the existing API, validation and report definitions. It adds a sculpted healthcare illustration, animated report statistics, selected-day slot actions, a collapsible desktop rail, an accessible mobile drawer, and light/dark themes. The theme follows the system initially and stores an explicit choice locally; it stores no authentication token or reading data.
 
 Sign out always opens a confirmation for both roles. Cancel/Escape preserves the session; only **Yes, sign out** calls the logout endpoint. While that request runs, repeat submissions and dismissal are blocked. Errors remain in the dialog and allow retry. Native dialogs provide modal semantics, with focus trapping, restoration, backdrop blur and opening/closing transitions.

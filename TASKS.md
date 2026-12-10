@@ -47,5 +47,6 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Add guarded sign-out confirmation for patient and doctor accounts.
 - [x] Build new dashboard, auth, report, slot and journal presentation without backend changes.
 - [x] Add persistent themes, lazy 3D geometry, static fallback and reduced-motion support.
-- [ ] Add confirmation/theme/browser regressions and rerun the full Docker suite.
-- [ ] Inspect desktop/mobile renders, capture real screenshots, verify persistence and commit.
+- [x] Add confirmation/theme/browser regressions and rerun the full Docker suite: 65 passed, runner exit 0.
+- [x] Inspect desktop/mobile and theme renders; capture nine real screenshots and verify the unchanged 180-reading fingerprint.
+- [x] Commit final verification evidence and confirm clean repository status.

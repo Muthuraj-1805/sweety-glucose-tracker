@@ -8,8 +8,8 @@ Completion target: **10 December 2026**. Official deadline: **11 December 2026**
 - [x] Docker-only installation, database, server, client, and testing instructions are prepared in README.
 - [x] `.env.example` is present; `.env` and local credentials are excluded from Git.
 - [x] Migrations and idempotent seed are included.
-- [x] Test command and actual final audit results are included: 53 tests passed (26 backend, 23 frontend, 4 Chromium). See FINAL_AUDIT.md for security qualifications.
-- [x] Six real screenshots are included in `artifacts/screenshots/`.
+- [x] Current verification results are included: 65 tests passed (26 backend, 29 frontend, 10 Chromium). See UI_REDESIGN.md and FINAL_AUDIT.md for scope and security qualifications.
+- [x] Nine real screenshots of Sweety 2.0 are included in `artifacts/screenshots/` (six refreshed originals, plus dark dashboard, sign-out and mobile doctor).
 - [ ] Owner approves the final assessment submission/email.
 
 Suggested recording sequence, if a video is preferred to the screenshots:
