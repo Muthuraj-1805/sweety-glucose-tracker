@@ -1,6 +1,6 @@
 # Sweety · Blood Glucose Tracker
 
-A responsive teal-and-white glucose journal for the Kenpath Junior Full Stack Developer assessment. Patients can record up to four daily readings, view their history, and explore daily, month-to-date, and **previous calendar month** reports. Assigned doctors have report-only access. All data in the seed and screenshots is synthetic. The application provides no diagnosis or treatment recommendations.
+A responsive glucose journal with a sparkling yellow-gold 3D interface over emerald and midnight navy, built for the Kenpath Junior Full Stack Developer assessment. Patients can record up to four daily readings, view their history, and explore daily, month-to-date, and **previous calendar month** reports. Assigned doctors have report-only access. All data in the seed and screenshots is synthetic. The application provides no diagnosis or treatment recommendations.
 
 Stack: React 19, Vite, JavaScript, Tailwind CSS, Recharts, Node.js 24 LTS, Express, PostgreSQL 17, bcrypt, JWT cookies, Docker Compose, and optional Redis 7/BullMQ. Dependencies are pinned in npm lockfiles. Application processes run as the unprivileged `node` user.
 
@@ -239,13 +239,62 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 
 - Track implementation and verification in [TASKS.md](TASKS.md).
 - Use the real screenshots in `artifacts/screenshots/` after the browser verification run; these are generated from a working application, not mockups.
-- A public GitHub URL must be added to the final submission after the owner approves publishing. No repository has been published or assessment email sent by this project setup.
+- Public repository: [Muthuraj-1805/sweety-glucose-tracker](https://github.com/Muthuraj-1805/sweety-glucose-tracker). The owner authorized publishing the golden UI screenshot update to `main`; the assessment email has not been sent.
 - Review the technical discussion in [docs/INTERVIEW.md](docs/INTERVIEW.md).
 - Read the actual [verification results](docs/VERIFICATION.md) and [submission checklist](docs/SUBMISSION.md).
 - Read the independent [final audit](FINAL_AUDIT.md) for current test results, security fixes, and submission readiness. The earlier implementation verification is retained as historical evidence.
 - Include the README, `.env.example`, migrations, seed script, tests, screenshots, and meaningful Git history. Exclude `.env` and test credentials specific to your local machine.
 
-![Working Sweety dashboard with synthetic data](artifacts/screenshots/02-dashboard.png)
+## Latest golden 3D screenshot gallery
+
+Captured from the running Docker production preview with synthetic demo readings. Playwright waits for report data, charts, fonts, transitions and actual WebGL pixels. The animated-dashboard image is a still captured after verifying that the 3D frames change and the metallic shine is active; screenshots do not convey the animation itself. These files replace the earlier UI images at their original paths.
+
+![Latest golden 3D dashboard with synthetic readings](artifacts/screenshots/02-dashboard.png?v=gold-3d-20261210)
+
+Click an image to inspect it at full resolution.
+
+| Login | Registration |
+| --- | --- |
+| ![Golden login with reflective 3D glucose meter](artifacts/screenshots/01-login.png?v=gold-3d-20261210) | ![Golden registration page](artifacts/screenshots/10-registration.png?v=gold-3d-20261210) |
+
+| Daily report | Month-to-date report |
+| --- | --- |
+| ![Daily report with four synthetic readings](artifacts/screenshots/17-daily-report.png?v=gold-3d-20261210) | ![Month-to-date glucose summary](artifacts/screenshots/16-month-to-date.png?v=gold-3d-20261210) |
+
+| Previous calendar month | Reading journal |
+| --- | --- |
+| ![Previous-month summary and populated chart](artifacts/screenshots/03-previous-month.png?v=gold-3d-20261210) | ![Populated reading journal](artifacts/screenshots/11-reading-journal.png?v=gold-3d-20261210) |
+
+| Add reading | Edit reading |
+| --- | --- |
+| ![Add reading modal with golden controls](artifacts/screenshots/12-add-reading.png?v=gold-3d-20261210) | ![Edit reading modal with an existing synthetic value](artifacts/screenshots/13-edit-reading.png?v=gold-3d-20261210) |
+
+| Validation | Delete confirmation |
+| --- | --- |
+| ![Four-reading validation error preserved in red](artifacts/screenshots/04-validation.png?v=gold-3d-20261210) | ![Delete confirmation with red destructive control](artifacts/screenshots/14-delete-confirmation.png?v=gold-3d-20261210) |
+
+| Sign-out confirmation | Dark mode |
+| --- | --- |
+| ![Golden sign-out confirmation](artifacts/screenshots/08-signout-confirmation.png?v=gold-3d-20261210) | ![Golden 3D dashboard in midnight navy dark mode](artifacts/screenshots/07-dark-dashboard.png?v=gold-3d-20261210) |
+
+| Mobile patient | Mobile doctor |
+| --- | --- |
+| ![Responsive golden patient dashboard](artifacts/screenshots/05-mobile.png?v=gold-3d-20261210) | ![Dark mobile doctor reports](artifacts/screenshots/09-mobile-doctor-dark.png?v=gold-3d-20261210) |
+
+| Doctor reports | Active animated 3D dashboard |
+| --- | --- |
+| ![Assigned-patient doctor report with no editing controls](artifacts/screenshots/06-doctor.png?v=gold-3d-20261210) | ![Still of the active golden animation and reflective meter](artifacts/screenshots/15-golden-3d-dashboard.png?v=gold-3d-20261210) |
+
+Reproduce the gallery inside Docker:
+
+```sh
+docker compose --profile test run --build --name sweety-gallery test sh /workspace/scripts/gallery.sh
+docker cp sweety-gallery:/workspace/artifacts/screenshots/. artifacts/screenshots/
+docker rm sweety-gallery
+docker compose --profile test stop postgres-test
+```
+
+The gallery test uses the isolated test database. It opens edit/delete dialogs without saving or deleting demo readings. Never run test setup against the development database.
 
 ## Notes: assumptions and improvements
 

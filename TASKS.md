@@ -60,3 +60,13 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Complete the full regression run and inspect all nine refreshed GitHub screenshots: 66 tests passed, runner exit 0.
 - [x] Record final verification and confirm the development data is preserved: 180 readings, two users, unchanged reading fingerprint.
 - [x] Honor the owner's current instruction: no commits or pushes for this work.
+
+## Golden screenshot publication
+
+- [x] Confirm the owner explicitly authorized a new commit and normal push to the existing GitHub `main` branch for this task.
+- [x] Inspect clean `main`, its remote and the already committed gold frontend source.
+- [x] Rebuild/start the Docker frontend and verify live gold styling and API health.
+- [x] Expand the README gallery and add repeatable synthetic-data capture automation for all requested views.
+- [x] Finish the loaded-WebGL gallery run, inspect all 17 images and compare the original six with the pre-gold UI; 66 regression tests and the separate gallery test passed.
+- [x] Prepare the requested publication commit after checking normal push access; verify GitHub `main` and each image's Git blob after pushing, with the final receipt reported in chat.
+- [x] Confirm the development data fingerprint and persistent volumes are preserved: 180 readings and two users, unchanged fingerprint.

@@ -1,5 +1,17 @@
 # Sweety 2.0 redesign verification
 
+## Published gallery refresh — 10 December 2026
+
+The latest gallery contains **17 fresh Chromium captures** of the actual golden UI: the original six paths, dark/confirmation/mobile-doctor views, registration, journal, add/edit/delete dialogs, an active animated 3D overview, month-to-date and daily summaries. Desktop captures use a 1536 × 1024 viewport; mobile captures use 412 × 915. Full-page images extend beyond these viewport heights. Every visible meter is actual software-WebGL geometry, with report/chart/font readiness checks before capture. The active-animation capture additionally verifies changing canvas frames and enabled metallic shine. All 17 images were opened and visually reviewed.
+
+The gold source was already committed on `main` in `8061235`. This refresh also fixes a first-frame demand-rendering race: after installing the reflective environment, the renderer precompiles materials and requests another frame on completion, with an unmount guard. See Three.js [compileAsync documentation](https://threejs.org/docs/pages/WebGLRenderer.html#compileAsync). It does not introduce a continuous animation loop for reduced-motion users. The new capture workflow also waits for the login heading after switching from registration, preventing input into an outgoing animated form.
+
+Actual checks: **26 backend, 29 frontend and 11 existing browser tests passed** after the renderer fix. The additional gallery test was then rerun separately after correcting its form-transition wait: **1 passed in 2.9 minutes**, runner exit **0**. Thus 67 tests passed across the regression and targeted capture runs; this is not a claim of one combined 67-test run. ESLint and the Docker production build passed. Earlier failed capture runs are retained locally alongside the final logs in `artifacts/logs/`.
+
+All six replacement images have different SHA-256 digests from the pre-gold UI in commit `65e20c3`, and all nine previously tracked PNGs differ from `8061235`. Visual comparison confirms the changed metallic buttons, gold navigation/icons/rings/typography and reflective meter trim. README image links carry a gallery version to refresh cached previews. The new workflow is reproducible through the guarded `scripts/gallery.sh` runner documented in the README.
+
+The original development database retains **180 readings and two users**, with fingerprint `51789b9c565aba49392dd67246f92437`. Backend source, API contracts, business logic, dependencies and Compose configuration were unchanged. All database volumes were preserved. The owner explicitly authorized the screenshot/source commit and normal push to the existing GitHub `main`; no assessment email is authorized or sent.
+
 ## Bright metallic gold update
 
 The current UI uses the requested polished yellow-gold gradient: `linear-gradient(115deg, #B8860B 0%, #FFD700 25%, #FFF8B0 48%, #FFDF00 65%, #C99700 100%)`. Emerald and midnight navy backgrounds remain. Metallic primary buttons use inset highlights, bronze depth, a moving reflection band and tiny twinkles. Navigation, branding, avatars, selected report tabs, statistic/slot icons, progress rings and focus indicators share the gold treatment. Error and destructive controls remain red.

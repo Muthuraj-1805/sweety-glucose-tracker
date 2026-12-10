@@ -11,7 +11,7 @@ function roundedShape(width, height, radius) {
   s.lineTo(x + radius, y + height); s.quadraticCurveTo(x, y + height, x, y + height - radius); s.lineTo(x, y + radius); s.quadraticCurveTo(x, y, x + radius, y); return s;
 }
 function GoldStudio() {
-  const { gl, scene, invalidate } = useThree();
+  const { gl, scene, camera, invalidate } = useThree();
   useEffect(() => {
     // Procedural studio lights provide real environment reflections without an HDR download.
     const room = new RoomEnvironment();
@@ -20,8 +20,13 @@ function GoldStudio() {
     const previous = scene.environment;
     scene.environment = target.texture;
     room.dispose(); generator.dispose(); invalidate();
-    return () => { scene.environment = previous; target.dispose(); };
-  }, [gl, scene, invalidate]);
+    // Demand rendering needs a fresh frame after reflective shaders finish compiling,
+    // especially when reduced motion leaves no continuous animation to request it.
+    let mounted = true;
+    const refresh = () => { if (mounted) invalidate(); };
+    gl.compileAsync(scene, camera).then(refresh, refresh);
+    return () => { mounted = false; scene.environment = previous; target.dispose(); };
+  }, [gl, scene, camera, invalidate]);
   return null;
 }
 function GoldMaterial() {
