@@ -1,9 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 
-async function login(page, doctor = false) {
-  await page.goto('/');
+async function login(page, doctor = false, alreadyOpen = false) {
+  if (!alreadyOpen) await page.goto('/');
   await page.getByLabel('Email address').fill(doctor ? process.env.DEMO_DOCTOR_EMAIL : process.env.DEMO_EMAIL);
   await page.getByLabel('Password', { exact:true }).fill(doctor ? process.env.DEMO_DOCTOR_PASSWORD : process.env.DEMO_PASSWORD);
   await page.getByRole('button', { name:'Sign in', exact:true }).click();
@@ -63,7 +63,7 @@ test('dark theme persists; chart, forms and confirmation meet automated contrast
   await expect(page.getByRole('button', { name:'Save reading' })).toBeEnabled(); await axe(page);
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name:'Sign out', exact:true }).click(); await axe(page);
-  await page.screenshot({ path:'../artifacts/screenshots/08-signout-confirmation.png', fullPage:true });
+  await page.screenshot({ path:'../artifacts/screenshots/08-signout-confirmation.png' });
   await page.getByRole('button', { name:'Stay logged in' }).click();
   await page.reload(); await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.getByRole('button', { name:'Switch to light theme' }).click();
@@ -85,6 +85,7 @@ test('mobile navigation and doctor read-only view support both themes without ov
   await page.screenshot({ path:'../artifacts/screenshots/09-mobile-doctor-dark.png', fullPage:true });
 });
 test('WebGL-disabled reduced-motion fallback remains usable and system theme is respected', async ({ page }) => {
+  const sceneRequests = []; page.on('request', request => { if (request.url().includes('scene-vendor') || request.url().includes('MeterScene-')) sceneRequests.push(request.url()); });
   await page.emulateMedia({ reducedMotion:'reduce', colorScheme:'dark' });
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
@@ -101,16 +102,32 @@ test('WebGL-disabled reduced-motion fallback remains usable and system theme is 
   await login(page);
   await expect(page.getByTestId('webgl-fallback')).toBeVisible();
   await expect(page.getByTestId('meter-canvas')).toHaveCount(0);
+  expect(sceneRequests).toEqual([]);
   const duration = await page.locator('.visual-spark').first().evaluate(el => parseFloat(getComputedStyle(el).animationDuration));
   expect(duration).toBeLessThanOrEqual(.00001);
   await expect(page.locator('.stat-number').first().locator('[aria-hidden=true]')).toHaveText(/^\d+\.\d$/);
   await page.getByRole('button', { name:'Sign out', exact:true }).click();
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
 });
-test('lazy WebGL geometry renders and selected-day slot actions keep correct date and slot', async ({ page }) => {
+test('lazy WebGL geometry renders and selected-day slot actions keep correct date and slot', async () => {
+  // Most workflow tests use the static fallback; exercise real software WebGL once to
+  // avoid running many GPU compiler instances on the container-only test machine.
+  const browser = await chromium.launch({ args:['--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+  try {
+  const page = await browser.newPage({ baseURL:'http://127.0.0.1:4173', viewport:{ width:1440,height:1050 }, reducedMotion:'reduce' });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  await login(page);
-  await expect(page.getByTestId('meter-canvas').locator('canvas')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('meter-canvas').locator('canvas')).toBeVisible({ timeout:30000 });
+  await expect.poll(() => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length), { timeout:30000 }).toBeGreaterThan(5000);
+  await page.screenshot({ path:'../artifacts/screenshots/01-login.png', fullPage:true });
+  await login(page, false, true);
+  const rendered = () => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length);
+  await expect.poll(rendered, { timeout:30000 }).toBeGreaterThan(5000);
+  await page.screenshot({ path:'../artifacts/screenshots/02-dashboard.png', fullPage:true });
+  await page.getByRole('button', { name:'Switch to dark theme' }).click();
+  await expect.poll(rendered).toBeGreaterThan(5000);
+  await page.screenshot({ path:'../artifacts/screenshots/07-dark-dashboard.png', fullPage:true });
+  await page.getByRole('button', { name:'Switch to light theme' }).click();
   const date = new Date(); date.setUTCDate(date.getUTCDate() - 80); const selected = date.toISOString().slice(0,10);
   await page.getByLabel('Report date').fill(selected);
   await expect(page.locator('.daily-slots .completed')).toHaveCount(0);
@@ -122,4 +139,5 @@ test('lazy WebGL geometry renders and selected-day slot actions keep correct dat
   await expect(page.locator('.period-caption')).toContainText('Previous month');
   await expect(page.locator('.daily-slots .completed')).toHaveCount(0);
   expect(errors).toEqual([]);
+  } finally { await browser.close(); }
 });

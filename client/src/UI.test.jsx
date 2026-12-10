@@ -11,6 +11,8 @@ it('opening and cancelling sign-out never calls the logout API', async () => {
   expect(screen.getByText('Are you sure you want to sign out of Sweety? Your saved glucose readings will remain safe.')).toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name:'Stay logged in' }));
+  expect(screen.getByRole('button', { name:'Yes, sign out' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name:'Yes, sign out' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(fetch).not.toHaveBeenCalled(); expect(signedOut).not.toHaveBeenCalled();
 });

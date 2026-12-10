@@ -14,15 +14,17 @@ test('browser registration, validation, CRUD, reports, logout and user isolation
   await expect(page.getByRole('heading', { name: 'Hello, Browser.' })).toBeVisible();
   await expect(page.getByText('No readings for this period.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+  await expect(page.getByLabel('Glucose (mg/dl)')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toBeFocused();
   let releaseAvailability;
   const availability = new Promise(resolve => { releaseAvailability = resolve; });
   await page.route('**/api/readings?from=**', async route => { await availability; await route.continue(); });
-  await page.getByRole('button', { name: 'Add reading', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Save reading' })).toBeDisabled();
-  await expect(page.getByText('Checking available slotsâ€¦')).toBeVisible();
-  releaseAvailability();
+  try {
+    await page.getByRole('button', { name: 'Add reading', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save reading' })).toBeDisabled();
+    await expect(page.getByText('Checking available slots…')).toBeVisible();
+  } finally { releaseAvailability(); }
   await expect(page.getByRole('button', { name: 'Save reading' })).toBeEnabled();
   await page.unroute('**/api/readings?from=**');
   await page.getByRole('button', { name: 'Save reading' }).click();
@@ -95,9 +97,9 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await expect(page.locator('.recharts-line').first()).toBeVisible();
   await page.screenshot({ path: '../artifacts/screenshots/02-dashboard.png', fullPage: true });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('.pagination')).toContainText('11â€“20 of 180');
+  await expect(page.locator('.pagination')).toContainText('11–20 of 180');
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
-  await expect(page.locator('.pagination')).toContainText('1â€“10 of 180');
+  await expect(page.locator('.pagination')).toContainText('1–10 of 180');
   await page.getByRole('button', { name: 'Previous month', exact: true }).click();
   await expect.poll(async () => Number.parseInt(await page.locator('.stat').last().locator('p').textContent(), 10)).toBeGreaterThan(0);
   await expect(page.locator('.period-caption')).toContainText('Previous month');
@@ -106,7 +108,7 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.getByLabel('Glucose (mg/dl)').fill('123');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('alert')).toHaveText('You can add only 4 readings per day.');
-  await page.screenshot({ path: '../artifacts/screenshots/04-validation.png', fullPage: true });
+  await page.screenshot({ path: '../artifacts/screenshots/04-validation.png' });
   await page.getByRole('button', { name: 'Close form' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toBeVisible();
@@ -122,7 +124,7 @@ test('seeded journal, monthly Recharts chart, pagination, mobile and doctor repo
   await page.getByLabel('Email address').fill(process.env.DEMO_DOCTOR_EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(process.env.DEMO_DOCTOR_PASSWORD);
   await page.getByRole('button', { name: /Sign in/ }).click();
-  await expect(page.getByText('Doctor Â· reports only')).toBeVisible();
+  await expect(page.getByText('Doctor · reports only')).toBeVisible();
   await expect(page.getByLabel('Assigned patient')).toHaveValue(/.+/);
   await expect(page.locator('.stat').last()).toContainText('4');
   await expect(page.getByRole('button', { name: 'Add reading', exact: true })).toHaveCount(0);

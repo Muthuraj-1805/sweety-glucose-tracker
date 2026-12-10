@@ -11,7 +11,7 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || initialTheme());
   useEffect(() => {
     const query = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const sync = event => { try { if (localStorage.getItem('sweety-theme')) return; } catch { /* Use system preference. */ } setTheme(event.matches ? 'dark' : 'light'); };
+    const sync = event => { try { const saved = localStorage.getItem('sweety-theme'); if (saved === 'dark' || saved === 'light') return; } catch { /* Use system preference. */ } setTheme(event.matches ? 'dark' : 'light'); };
     query?.addEventListener('change', sync);
     return () => query?.removeEventListener('change', sync);
   }, []);
@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return <button className="icon-button theme-toggle" onClick={toggle} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}>{theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}</button>;
 }
 
-export function Modal({ children, titleId, descriptionId, onClose, busy = false, className = '' }) {
+export function Modal({ children, titleId, descriptionId, onClose, busy = false, className = '', initialFocusSelector }) {
   const dialog = useRef(null);
   const timer = useRef(null);
   const [closing, setClosing] = useState(false);
@@ -29,6 +29,7 @@ export function Modal({ children, titleId, descriptionId, onClose, busy = false,
   useEffect(() => {
     const previous = document.activeElement;
     dialog.current.showModal();
+    if (initialFocusSelector) dialog.current.querySelector(initialFocusSelector)?.focus();
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -37,7 +38,7 @@ export function Modal({ children, titleId, descriptionId, onClose, busy = false,
       if (previous?.isConnected) previous.focus();
       else { const menu = document.querySelector('[aria-label="Open navigation"]'); if (menu?.getClientRects().length) menu.focus(); else document.querySelector('[aria-label="Add reading"]')?.focus(); }
     };
-  }, []);
+  }, [initialFocusSelector]);
   function close() {
     if (busy || closingRef.current) return;
     closingRef.current = true; setClosing(true);
@@ -51,8 +52,8 @@ export function Modal({ children, titleId, descriptionId, onClose, busy = false,
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
-  return <dialog ref={dialog} className={`${className} ${closing ? 'closing' : ''}`} aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy} onKeyDown={keys} onCancel={event => { event.preventDefault(); close(); }}>
-    {typeof children === 'function' ? children(close) : children}
+  return <dialog ref={dialog} inert={closing} className={`${className} ${closing ? 'closing' : ''}`} aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy} onKeyDown={keys} onCancel={event => { event.preventDefault(); close(); }}>
+    {typeof children === 'function' ? children(close, closing) : children}
   </dialog>;
 }
 
@@ -66,13 +67,13 @@ export function SignOutDialog({ onClose, onSignedOut }) {
     try { await api('/auth/logout', { method: 'POST' }); onSignedOut(); }
     catch (error) { setError(error.message); pending.current = false; setBusy(false); }
   }
-  return <Modal titleId="logout-title" descriptionId="logout-description" onClose={onClose} busy={busy} className="confirmation-dialog">{close => <>
+  return <Modal titleId="logout-title" descriptionId="logout-description" onClose={onClose} busy={busy} className="confirmation-dialog">{(close, closing) => <>
     <div className="confirmation-icon"><LogOut size={28}/></div>
     <p className="eyebrow">UNTIL NEXT TIME</p><h2 id="logout-title">Signing out?</h2>
     <p id="logout-description">Are you sure you want to sign out of Sweety? Your saved glucose readings will remain safe.</p>
     <div className="safe-note"><ShieldCheck size={16}/>Your journal stays private and secure.</div>
     {error && <p role="alert" className="error">{error}</p>}
-    <div className="form-actions"><button className="secondary" onClick={close} disabled={busy}>Stay logged in</button><button className="primary" onClick={confirm} disabled={busy}>{busy ? <><LoaderCircle className="spin" size={16}/>Signing out…</> : <>Yes, sign out<LogOut size={16}/></>}</button></div>
+    <div className="form-actions"><button className="secondary" onClick={close} disabled={busy || closing}>Stay logged in</button><button className="primary" onClick={confirm} disabled={busy || closing}>{busy ? <><LoaderCircle className="spin" size={16}/>Signing out…</> : <>Yes, sign out<LogOut size={16}/></>}</button></div>
   </>}</Modal>;
 }
 

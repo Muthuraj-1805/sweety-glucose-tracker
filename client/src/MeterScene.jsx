@@ -42,7 +42,8 @@ function Meter({ animate }) {
   </group>;
 }
 export default function MeterScene({ animate }) {
-  return <Canvas data-testid="meter-canvas" frameloop="demand" dpr={[1, 1.5]} camera={{ position: [0, 0, 5.6], fov: 38 }} gl={{ antialias: true, powerPreference: 'low-power', alpha: true }} fallback={<StaticMeter/>}>
+  // Retain the last frame for demand rendering, including reduced motion and theme repaints.
+  return <Canvas data-testid="meter-canvas" frameloop="demand" dpr={[1, 1.5]} camera={{ position: [0, 0, 5.6], fov: 38 }} gl={{ antialias: true, powerPreference: 'low-power', alpha: true, preserveDrawingBuffer: true }} fallback={<StaticMeter/>}>
     <ambientLight intensity={1.8}/><directionalLight position={[3, 5, 6]} intensity={3.5}/><directionalLight position={[-4, 1, 3]} intensity={1.5} color="#99e3cd"/><Meter animate={animate}/>
   </Canvas>;
 }

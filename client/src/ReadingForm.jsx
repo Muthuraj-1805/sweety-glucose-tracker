@@ -27,7 +27,7 @@ export default function ReadingForm({ reading, preset, onClose, onSave }) {
       await api(reading ? `/readings/${reading.id}` : '/readings', { method: reading ? 'PUT' : 'POST', body: JSON.stringify({ ...data, value: Number(data.value) }) }); onSave();
     } catch (error) { setError(error.message); } finally { pending.current = false; setBusy(false); }
   }
-  return <Modal titleId="reading-title" onClose={onClose} busy={busy}>{close => <><div className="modal-top"><p className="eyebrow">A MOMENT FOR YOUR JOURNAL</p><CloseButton onClick={close} disabled={busy}/></div><h2 id="reading-title">{reading ? 'Edit reading' : 'Add a reading'}</h2><form onSubmit={submit} noValidate aria-busy={busy}>
+  return <Modal initialFocusSelector="[name=value]" titleId="reading-title" onClose={onClose} busy={busy}>{close => <><div className="modal-top"><p className="eyebrow">A MOMENT FOR YOUR JOURNAL</p><CloseButton onClick={close} disabled={busy}/></div><h2 id="reading-title">{reading ? 'Edit reading' : 'Add a reading'}</h2><form onSubmit={submit} noValidate aria-busy={busy}>
     <label>Glucose (mg/dl)<input name="value" type="text" inputMode="numeric" required defaultValue={reading?.value} autoFocus placeholder="Whole number, 40–600" aria-invalid={Boolean(error)} aria-describedby={error ? 'reading-error' : undefined}/></label>
     <label>Date<input name="date" type="date" required max={today()} value={date} onChange={event => { setDate(event.target.value); setError(''); }}/></label>
     <label>Time slot<select name="slot" defaultValue={reading?.slot ?? preset?.slot ?? 'morning'}>{Object.entries(slots).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
