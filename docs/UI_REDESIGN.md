@@ -1,5 +1,23 @@
 # Sweety 2.0 redesign verification
 
+## Bright metallic gold update
+
+The current UI uses the requested polished yellow-gold gradient: `linear-gradient(115deg, #B8860B 0%, #FFD700 25%, #FFF8B0 48%, #FFDF00 65%, #C99700 100%)`. Emerald and midnight navy backgrounds remain. Metallic primary buttons use inset highlights, bronze depth, a moving reflection band and tiny twinkles. Navigation, branding, avatars, selected report tabs, statistic/slot icons, progress rings and focus indicators share the gold treatment. Error and destructive controls remain red.
+
+Gold text uses the deeper `#996515` on light surfaces and bright `#FFD700` on dark surfaces. Button labels remain dark across the entire reflective gradient. Decorative particles use only transform/opacity animation; illustration visibility and document visibility pause them. Reduced-motion preferences disable the shine, particle drift and star twinkle.
+
+The existing 3D model now has a polished metal shell/trim, screen bezel, button, strip collar and floating gold polyhedron. A local Three.js RoomEnvironment and PMREM map provide real studio reflections, with explicit texture/environment cleanup. The ceramic face, decorative heartbeat and red blood drop remain. The SVG fallback follows the same gold finish and retains a red drop. No new packages, external HDR assets or backend changes were needed.
+
+The browser suite includes an additional gold palette/shine/focus regression and checks document overflow at 320, 768 and 1440 pixels. The software-WebGL test allows 30 seconds for the first dashboard paint while SwiftShader compiles reflective materials; ordinary workflow assertions keep their original 10-second limit. It also reports page errors or browser crashes on failure. The first gold run passed 65 tests and failed this dedicated test's initial 10-second dashboard wait; its log is retained locally as `artifacts/logs/gold-theme.log`.
+
+Final gold verification (10 December 2026): **26 backend + 29 frontend + 11 browser tests = 66 passed**, with no failed tests, retries or browser errors in the final run; runner exit **0**. ESLint, backend syntax checks and the production frontend build passed. The browser portion completed in **3.4 minutes**. Light/dark Axe checks and all nine screenshots were regenerated and reviewed, including actual reflective geometry in login and both desktop themes. The full final log is retained locally as `artifacts/logs/gold-theme-verified.log`.
+
+The deployed frontend was separately opened in Chromium through the actual running frontend service: gold styling matched, no page errors occurred and the API proxy health endpoint returned **HTTP 200**. Frontend, backend and PostgreSQL were healthy. The original database still contained **180 readings and two users**, with the unchanged reading fingerprint `51789b9c565aba49392dd67246f92437`. Only the frontend was recreated. No application data, persistent volumes, backend logic, dependencies or API contracts were changed. Temporary browser/test runners were removed and the isolated test database stopped after verification. No commits or pushes were made, following the owner's latest instruction.
+
+The lazy scene vendor chunk is now approximately **935 kB / 251 kB gzip**. Its existing Vite size warning remains; the production build succeeds. Software rendering needs additional startup time for reflective shader compilation. Physical mobile GPU profiling, Safari/Firefox and a manual screen-reader audit remain outside this verification.
+
+The verification record below documents the earlier Sweety 2.0 release.
+
 10 December 2026, India. The existing application was redesigned in place. Server code, migrations, API contracts, Redis/BullMQ behavior, authentication security and Compose configuration were preserved.
 
 ## What changed

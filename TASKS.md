@@ -50,3 +50,13 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Add confirmation/theme/browser regressions and rerun the full Docker suite: 65 passed, runner exit 0.
 - [x] Inspect desktop/mobile and theme renders; capture nine real screenshots and verify the unchanged 180-reading fingerprint.
 - [x] Commit final verification evidence and confirm clean repository status.
+
+## Bright metallic gold finish
+
+- [x] Apply the requested yellow-gold palette, metallic controls, navigation, rings, icons and focus states.
+- [x] Add bounded decorative particles and stars with reduced-motion and visibility guards.
+- [x] Give the existing meter reflective gold trim using a procedural studio environment; preserve the red blood drop.
+- [x] Rebuild and start the frontend using Docker; verify the actual running login and API health.
+- [x] Complete the full regression run and inspect all nine refreshed GitHub screenshots: 66 tests passed, runner exit 0.
+- [x] Record final verification and confirm the development data is preserved: 180 readings, two users, unchanged reading fingerprint.
+- [x] Honor the owner's current instruction: no commits or pushes for this work.

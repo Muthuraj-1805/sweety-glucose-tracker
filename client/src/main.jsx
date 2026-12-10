@@ -5,5 +5,6 @@ import App from './App.jsx';
 import { initialTheme } from './UI.jsx';
 import './premium.css';
 import './responsive.css';
+import './gold.css';
 document.documentElement.dataset.theme = initialTheme();
 createRoot(document.getElementById('root')).render(<React.StrictMode><MotionConfig reducedMotion="user"><App/></MotionConfig></React.StrictMode>);

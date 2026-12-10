@@ -3,12 +3,12 @@ import { test, expect, chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 
-async function login(page, doctor = false, alreadyOpen = false) {
+async function login(page, doctor = false, alreadyOpen = false, timeout = 10000) {
   if (!alreadyOpen) await page.goto('/');
   await page.getByLabel('Email address').fill(doctor ? process.env.DEMO_DOCTOR_EMAIL : process.env.DEMO_EMAIL);
   await page.getByLabel('Password', { exact:true }).fill(doctor ? process.env.DEMO_DOCTOR_PASSWORD : process.env.DEMO_PASSWORD);
   await page.getByRole('button', { name:'Sign in', exact:true }).click();
-  await expect(page.locator('.stat').last()).toContainText('4');
+  await expect(page.locator('.stat').last()).toContainText('4', { timeout });
 }
 async function axe(page) {
   await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))));
@@ -107,22 +107,46 @@ test('WebGL-disabled reduced-motion fallback remains usable and system theme is 
   expect(sceneRequests).toEqual([]);
   const duration = await page.locator('.visual-spark').first().evaluate(el => parseFloat(getComputedStyle(el).animationDuration));
   expect(duration).toBeLessThanOrEqual(.00001);
+  expect(await page.locator('.primary').first().evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('none');
+  expect(await page.locator('.gold-particles i').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   await expect(page.locator('.stat-number').first().locator('[aria-hidden=true]')).toHaveText(/^\d+\.\d$/);
   await page.getByRole('button', { name:'Sign out', exact:true }).click();
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+test('polished gold accents, shine, focus and responsive layouts remain accessible', async ({ page }) => {
+  await page.goto('/');
+  const signIn = page.getByRole('button', { name:'Sign in', exact:true });
+  expect(await signIn.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('rgb(255, 215, 0) 25%');
+  expect(await signIn.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('gold-sweep');
+  await page.getByLabel('Email address').focus();
+  expect(await page.getByLabel('Email address').evaluate(el => getComputedStyle(el).outlineColor)).toBe('rgb(184, 134, 11)');
+  await login(page, false, true);
+  await expect(page.locator('.gold-particles i')).toHaveCount(8);
+  expect(await page.locator('.hero h2').evaluate(el => getComputedStyle(el).color)).toBe('rgb(255, 215, 0)');
+  expect(await page.locator('.nav-item.active').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('rgb(255, 223, 0) 65%');
+  expect(await page.locator('.progress-value').first().evaluate(el => getComputedStyle(el).stroke)).toBe('rgb(255, 215, 0)');
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height:950 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await axe(page);
+});
 test('lazy WebGL geometry renders and selected-day slot actions keep correct date and slot', async () => {
+  test.setTimeout(120000);
   // Most workflow tests use the static fallback; exercise real software WebGL once to
   // avoid running many GPU compiler instances on the container-only test machine.
   const browser = await chromium.launch({ args:['--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+  const errors = [];
   try {
   const page = await browser.newPage({ baseURL:'http://127.0.0.1:4173', viewport:{ width:1440,height:1050 }, reducedMotion:'reduce' });
-  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('crash', () => errors.push('Browser page crashed'));
   await page.goto('/');
   await expect(page.getByTestId('meter-canvas').locator('canvas')).toBeVisible({ timeout:30000 });
   await expect.poll(() => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length), { timeout:30000 }).toBeGreaterThan(5000);
   await capture(page, { path:'../artifacts/screenshots/01-login.png', fullPage:true });
-  await login(page, false, true);
+  // Software GPU compilation of the new reflective dashboard can block its first paint.
+  await login(page, false, true, 30000);
   const rendered = () => page.getByTestId('meter-canvas').locator('canvas').evaluate(canvas => canvas.toDataURL().length);
   await expect.poll(rendered, { timeout:30000 }).toBeGreaterThan(5000);
   await capture(page, { path:'../artifacts/screenshots/02-dashboard.png', fullPage:true });
@@ -141,5 +165,6 @@ test('lazy WebGL geometry renders and selected-day slot actions keep correct dat
   await expect(page.locator('.period-caption')).toContainText('Previous month');
   await expect(page.locator('.daily-slots .completed')).toHaveCount(0);
   expect(errors).toEqual([]);
-  } finally { await browser.close(); }
+  } catch (error) { console.error('WebGL browser errors:', errors); throw error; }
+  finally { await browser.close(); }
 });
