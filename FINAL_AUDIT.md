@@ -1,6 +1,6 @@
 # Independent final audit
 
-This records the 9 December audit. The frontend and screenshots were subsequently redesigned on 10 December; current interface verification is in [UI_REDESIGN.md](docs/UI_REDESIGN.md). The dated results below remain historical evidence.
+This records the 9 December audit. The frontend and screenshots were subsequently redesigned on 10 December; current interface verification is in [UI_REDESIGN.md](docs/UI_REDESIGN.md), and the final remote submission check is in [SUBMISSION_VERIFICATION.md](docs/SUBMISSION_VERIFICATION.md). The dated results below remain historical evidence.
 
 Audit date: 9 December 2026 (India). Scope: the supplied original Kenpath assessment, Docker-first instructions, existing implementation, source, real containers, database, browser, screenshots, and Git history. This report supersedes the historical initial verification. The project was repaired in place.
 
@@ -77,7 +77,7 @@ The raw final test log was retained locally under `artifacts/logs/final-audit-te
 
 ### Remaining image vulnerability findings
 
-Application lockfile audits are clean, but the retained [Docker Scout SARIF](artifacts/audit-image.sarif) reports **26 high, zero critical** findings after available patches (previously 31 high). These are scanner findings, not 26 demonstrated application exploits:
+At this audit's date, application lockfile audits were clean, but the locally retained Docker Scout SARIF reported **26 high, zero critical** findings after available patches (previously 31 high). The generated scan artifact is excluded from the submission; its findings are summarized below. These are scanner findings, not 26 demonstrated application exploits:
 
 | Group | Findings and practical assessment |
 | --- | --- |

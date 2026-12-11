@@ -70,3 +70,13 @@ Source of truth: complete Kenpath assessment supplied in chat, plus Docker-first
 - [x] Finish the loaded-WebGL gallery run, inspect all 17 images and compare the original six with the pre-gold UI; 66 regression tests and the separate gallery test passed.
 - [x] Prepare the requested publication commit after checking normal push access; verify GitHub `main` and each image's Git blob after pushing, with the final receipt reported in chat.
 - [x] Confirm the development data fingerprint and persistent volumes are preserved: 180 readings and two users, unchanged fingerprint.
+
+## Final remote submission verification
+
+- [x] Independently check all six official submission requirements against public `main`, including history, environment example, Notes and all README image links.
+- [x] Clone the actual GitHub repository; start core services with new credentials, networks, dependency and database volumes; seed twice and verify persistence through restart.
+- [x] Run the complete final Docker suite and production build: 26 backend + 29 frontend + 12 browser tests = 67 passed, runner exit 0.
+- [x] Enable real Redis/BullMQ in the isolated clone and verify cache isolation/invalidation, doctor revocation, reminder execution and the India schedule; verify Redis-outage fallback and recovery.
+- [x] Scan tracked history for private credential values and token/private-key patterns; review synthetic data and excluded temporary files.
+- [x] Correct stale submission documentation and artifact-copy instructions; exclude the generated scan artifact while preserving private evidence and all database volumes.
+- [x] Prepare the owner-authorized verification commit and normal push; report final remote commit and verification evidence to the owner. Assessment email remains owner-managed.

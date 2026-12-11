@@ -8,6 +8,13 @@ Stack: React 19, Vite, JavaScript, Tailwind CSS, Recharts, Node.js 24 LTS, Expre
 
 Only Docker with Compose v2.32+, a browser, and access to the source are required on the host. On Windows, use Docker Desktop with Linux containers. Git is needed only for cloning and commits. **Do not install Node.js, npm, PostgreSQL, Redis, or application dependencies on the host.**
 
+Clone the public `main` branch and enter the project:
+
+```sh
+git clone --branch main https://github.com/Muthuraj-1805/sweety-glucose-tracker.git
+cd sweety-glucose-tracker
+```
+
 ```powershell
 docker --version
 docker compose version
@@ -162,8 +169,8 @@ Coverage includes authentication/hash verification, unauthorized access, patient
 For reusable test artifacts:
 
 ```powershell
-docker compose --profile test run --name sweety-verification test
-docker cp sweety-verification:/workspace/artifacts ./artifacts
+docker compose --profile test run --build --name sweety-verification test
+docker cp sweety-verification:/workspace/artifacts/. ./artifacts/
 # On failure, optionally copy Chromium traces:
 docker cp sweety-verification:/workspace/client/test-results ./test-results
 # Remove only the stopped runner when finished; its database volume is retained.
@@ -242,7 +249,7 @@ Target completion: **10 December 2026**. Official deadline: **11 December 2026**
 - Public repository: [Muthuraj-1805/sweety-glucose-tracker](https://github.com/Muthuraj-1805/sweety-glucose-tracker). The owner authorized publishing the golden UI screenshot update to `main`; the assessment email has not been sent.
 - Review the technical discussion in [docs/INTERVIEW.md](docs/INTERVIEW.md).
 - Read the actual [verification results](docs/VERIFICATION.md) and [submission checklist](docs/SUBMISSION.md).
-- Read the independent [final audit](FINAL_AUDIT.md) for current test results, security fixes, and submission readiness. The earlier implementation verification is retained as historical evidence.
+- Read the final [remote submission verification](docs/SUBMISSION_VERIFICATION.md) for the six official requirements and current test results. The independent [security audit](FINAL_AUDIT.md) and earlier implementation verification remain dated historical evidence.
 - Include the README, `.env.example`, migrations, seed script, tests, screenshots, and meaningful Git history. Exclude `.env` and test credentials specific to your local machine.
 
 ## Latest golden 3D screenshot gallery
